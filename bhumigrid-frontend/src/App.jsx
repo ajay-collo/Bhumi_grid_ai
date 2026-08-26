@@ -8,6 +8,7 @@ import {
   MapPinned,
   FileText,
   ArrowRight,
+  ArrowLeft,
   X,
   UploadCloud,
   Loader2,
@@ -19,15 +20,17 @@ import {
   Radio,
   Users,
   Gauge,
-  Languages,
   HelpCircle,
   MessageCircle,
   Wheat,
   IndianRupee,
   Droplets,
   CheckCircle2,
+  XCircle,
   ListChecks,
   BadgeCheck,
+  ClipboardCheck,
+  ChevronDown,
 } from "lucide-react";
 
 /* ============================================================================
@@ -37,26 +40,397 @@ import {
 const API_BASE_URL = "http://127.0.0.1:8001";
 
 /* ============================================================================
- * TRANSLATIONS — Marathi (default), Hindi, English
+ * MAHARASHTRA_LOCATION_DATA — District → Taluka → Village (for the demo/
+ * simulated 7/12 search flow). Covers 9 major Maharashtra districts with
+ * their real talukas and representative villages. A production deployment
+ * would replace this with a live lookup against the Mahabhumi/Bhulekh
+ * district master data instead of this static dataset.
  * ==========================================================================*/
 
-const LANGUAGES = [
-  { code: "mr", label: "मराठी" },
-  { code: "hi", label: "हिंदी" },
-  { code: "en", label: "English" },
+const MAHARASHTRA_LOCATION_DATA = [
+  {
+    id: "pune",
+    mr: "पुणे",
+    en: "Pune",
+    talukas: [
+      {
+        id: "haveli",
+        mr: "हवेली",
+        en: "Haveli",
+        villages: [
+          { id: "waghgoli", mr: "वाघोली", en: "Waghgoli" },
+          { id: "uruli", mr: "उरुळी कांचन", en: "Uruli Kanchan" },
+          { id: "wagholi-phata", mr: "लोणी काळभोर", en: "Loni Kalbhor" },
+        ],
+      },
+      {
+        id: "baramati",
+        mr: "बारामती",
+        en: "Baramati",
+        villages: [
+          { id: "malegaon-bk", mr: "मळेगाव बुद्रुक", en: "Malegaon Budruk" },
+          { id: "supe", mr: "सुपे", en: "Supe" },
+        ],
+      },
+      {
+        id: "maval",
+        mr: "मावळ",
+        en: "Maval",
+        villages: [
+          { id: "vadgaon", mr: "वडगाव मावळ", en: "Vadgaon Maval" },
+          { id: "kamshet", mr: "कामशेत", en: "Kamshet" },
+        ],
+      },
+      {
+        id: "shirur",
+        mr: "शिरूर",
+        en: "Shirur",
+        villages: [
+          { id: "shikrapur", mr: "शिक्रापूर", en: "Shikrapur" },
+          { id: "ranjangaon", mr: "रांजणगाव", en: "Ranjangaon" },
+        ],
+      },
+      {
+        id: "khed",
+        mr: "खेड",
+        en: "Khed",
+        villages: [
+          { id: "rajgurunagar", mr: "राजगुरुनगर", en: "Rajgurunagar" },
+          { id: "chakan", mr: "चाकण", en: "Chakan" },
+        ],
+      },
+      {
+        id: "junnar",
+        mr: "जुन्नर",
+        en: "Junnar",
+        villages: [
+          { id: "junnar-town", mr: "जुन्नर", en: "Junnar" },
+          { id: "narayangaon", mr: "नारायणगाव", en: "Narayangaon" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "nashik",
+    mr: "नाशिक",
+    en: "Nashik",
+    talukas: [
+      {
+        id: "nashik-taluka",
+        mr: "नाशिक",
+        en: "Nashik",
+        villages: [
+          { id: "pimpalgaon", mr: "पिंपळगाव", en: "Pimpalgaon" },
+          { id: "devlali", mr: "देवळाली", en: "Devlali" },
+        ],
+      },
+      {
+        id: "niphad",
+        mr: "निफाड",
+        en: "Niphad",
+        villages: [
+          { id: "lasalgaon", mr: "लासलगाव", en: "Lasalgaon" },
+          { id: "niphad-town", mr: "निफाड", en: "Niphad" },
+        ],
+      },
+      {
+        id: "sinnar",
+        mr: "सिन्नर",
+        en: "Sinnar",
+        villages: [{ id: "sinnar-village", mr: "सिन्नर गाव", en: "Sinnar Village" }],
+      },
+      {
+        id: "yeola",
+        mr: "येवला",
+        en: "Yeola",
+        villages: [{ id: "yeola-town", mr: "येवला", en: "Yeola" }],
+      },
+      {
+        id: "malegaon",
+        mr: "मालेगाव",
+        en: "Malegaon",
+        villages: [{ id: "malegaon-town", mr: "मालेगाव", en: "Malegaon" }],
+      },
+      {
+        id: "dindori",
+        mr: "दिंडोरी",
+        en: "Dindori",
+        villages: [{ id: "dindori-town", mr: "दिंडोरी", en: "Dindori" }],
+      },
+    ],
+  },
+  {
+    id: "nagpur",
+    mr: "नागपूर",
+    en: "Nagpur",
+    talukas: [
+      {
+        id: "nagpur-rural",
+        mr: "नागपूर ग्रामीण",
+        en: "Nagpur Rural",
+        villages: [
+          { id: "wadi", mr: "वाडी", en: "Wadi" },
+          { id: "hingna", mr: "हिंगणा", en: "Hingna" },
+        ],
+      },
+      {
+        id: "kamptee",
+        mr: "कामठी",
+        en: "Kamptee",
+        villages: [{ id: "kamptee-town", mr: "कामठी", en: "Kamptee" }],
+      },
+      {
+        id: "savner",
+        mr: "सावनेर",
+        en: "Savner",
+        villages: [{ id: "savner-town", mr: "सावनेर", en: "Savner" }],
+      },
+      {
+        id: "ramtek",
+        mr: "रामटेक",
+        en: "Ramtek",
+        villages: [{ id: "ramtek-town", mr: "रामटेक", en: "Ramtek" }],
+      },
+    ],
+  },
+  {
+    id: "chhatrapati-sambhajinagar",
+    mr: "छत्रपती संभाजीनगर",
+    en: "Chhatrapati Sambhajinagar",
+    talukas: [
+      {
+        id: "aurangabad-taluka",
+        mr: "औरंगाबाद",
+        en: "Aurangabad",
+        villages: [
+          { id: "paithan-road", mr: "करमाड", en: "Karmad" },
+          { id: "waluj", mr: "वाळूज", en: "Waluj" },
+        ],
+      },
+      {
+        id: "paithan",
+        mr: "पैठण",
+        en: "Paithan",
+        villages: [{ id: "paithan-town", mr: "पैठण", en: "Paithan" }],
+      },
+      {
+        id: "gangapur",
+        mr: "गंगापूर",
+        en: "Gangapur",
+        villages: [{ id: "gangapur-town", mr: "गंगापूर", en: "Gangapur" }],
+      },
+      {
+        id: "vaijapur",
+        mr: "वैजापूर",
+        en: "Vaijapur",
+        villages: [{ id: "vaijapur-town", mr: "वैजापूर", en: "Vaijapur" }],
+      },
+      {
+        id: "kannad",
+        mr: "कन्नड",
+        en: "Kannad",
+        villages: [{ id: "kannad-town", mr: "कन्नड", en: "Kannad" }],
+      },
+    ],
+  },
+  {
+    id: "thane",
+    mr: "ठाणे",
+    en: "Thane",
+    talukas: [
+      {
+        id: "thane-taluka",
+        mr: "ठाणे",
+        en: "Thane",
+        villages: [{ id: "ghodbunder", mr: "घोडबंदर", en: "Ghodbunder" }],
+      },
+      {
+        id: "kalyan",
+        mr: "कल्याण",
+        en: "Kalyan",
+        villages: [{ id: "kalyan-town", mr: "कल्याण", en: "Kalyan" }],
+      },
+      {
+        id: "bhiwandi",
+        mr: "भिवंडी",
+        en: "Bhiwandi",
+        villages: [{ id: "bhiwandi-town", mr: "भिवंडी", en: "Bhiwandi" }],
+      },
+      {
+        id: "murbad",
+        mr: "मुरबाड",
+        en: "Murbad",
+        villages: [{ id: "murbad-town", mr: "मुरबाड", en: "Murbad" }],
+      },
+      {
+        id: "shahapur",
+        mr: "शहापूर",
+        en: "Shahapur",
+        villages: [{ id: "shahapur-town", mr: "शहापूर", en: "Shahapur" }],
+      },
+    ],
+  },
+  {
+    id: "kolhapur",
+    mr: "कोल्हापूर",
+    en: "Kolhapur",
+    talukas: [
+      {
+        id: "karvir",
+        mr: "करवीर",
+        en: "Karvir",
+        villages: [{ id: "uchgaon", mr: "उचगाव", en: "Uchgaon" }],
+      },
+      {
+        id: "panhala",
+        mr: "पन्हाळा",
+        en: "Panhala",
+        villages: [{ id: "panhala-town", mr: "पन्हाळा", en: "Panhala" }],
+      },
+      {
+        id: "hatkanangale",
+        mr: "हातकणंगले",
+        en: "Hatkanangale",
+        villages: [{ id: "ichalkaranji", mr: "इचलकरंजी", en: "Ichalkaranji" }],
+      },
+      {
+        id: "gadhinglaj",
+        mr: "गडहिंग्लज",
+        en: "Gadhinglaj",
+        villages: [{ id: "gadhinglaj-town", mr: "गडहिंग्लज", en: "Gadhinglaj" }],
+      },
+    ],
+  },
+  {
+    id: "solapur",
+    mr: "सोलापूर",
+    en: "Solapur",
+    talukas: [
+      {
+        id: "north-solapur",
+        mr: "उत्तर सोलापूर",
+        en: "North Solapur",
+        villages: [{ id: "hotgi", mr: "होटगी", en: "Hotgi" }],
+      },
+      {
+        id: "south-solapur",
+        mr: "दक्षिण सोलापूर",
+        en: "South Solapur",
+        villages: [{ id: "kumbhari", mr: "कुंभारी", en: "Kumbhari" }],
+      },
+      {
+        id: "pandharpur",
+        mr: "पंढरपूर",
+        en: "Pandharpur",
+        villages: [{ id: "pandharpur-town", mr: "पंढरपूर", en: "Pandharpur" }],
+      },
+      {
+        id: "barshi",
+        mr: "बार्शी",
+        en: "Barshi",
+        villages: [{ id: "barshi-town", mr: "बार्शी", en: "Barshi" }],
+      },
+      {
+        id: "akkalkot",
+        mr: "अक्कलकोट",
+        en: "Akkalkot",
+        villages: [{ id: "akkalkot-town", mr: "अक्कलकोट", en: "Akkalkot" }],
+      },
+    ],
+  },
+  {
+    id: "ahilyanagar",
+    mr: "अहिल्यानगर",
+    en: "Ahilyanagar",
+    talukas: [
+      {
+        id: "nagar-taluka",
+        mr: "नगर",
+        en: "Nagar",
+        villages: [{ id: "nagar-town", mr: "अहमदनगर", en: "Ahmednagar" }],
+      },
+      {
+        id: "shrirampur",
+        mr: "श्रीरामपूर",
+        en: "Shrirampur",
+        villages: [{ id: "shrirampur-town", mr: "श्रीरामपूर", en: "Shrirampur" }],
+      },
+      {
+        id: "kopargaon",
+        mr: "कोपरगाव",
+        en: "Kopargaon",
+        villages: [{ id: "kopargaon-town", mr: "कोपरगाव", en: "Kopargaon" }],
+      },
+      {
+        id: "sangamner",
+        mr: "संगमनेर",
+        en: "Sangamner",
+        villages: [{ id: "sangamner-town", mr: "संगमनेर", en: "Sangamner" }],
+      },
+      {
+        id: "rahuri",
+        mr: "राहुरी",
+        en: "Rahuri",
+        villages: [{ id: "rahuri-town", mr: "राहुरी", en: "Rahuri" }],
+      },
+    ],
+  },
+  {
+    id: "satara",
+    mr: "सातारा",
+    en: "Satara",
+    talukas: [
+      {
+        id: "satara-taluka",
+        mr: "सातारा",
+        en: "Satara",
+        villages: [{ id: "kaas", mr: "कास", en: "Kaas" }],
+      },
+      {
+        id: "karad",
+        mr: "कराड",
+        en: "Karad",
+        villages: [{ id: "karad-town", mr: "कराड", en: "Karad" }],
+      },
+      {
+        id: "wai",
+        mr: "वाई",
+        en: "Wai",
+        villages: [{ id: "wai-town", mr: "वाई", en: "Wai" }],
+      },
+      {
+        id: "phaltan",
+        mr: "फलटण",
+        en: "Phaltan",
+        villages: [{ id: "phaltan-town", mr: "फलटण", en: "Phaltan" }],
+      },
+      {
+        id: "patan",
+        mr: "पाटण",
+        en: "Patan",
+        villages: [{ id: "patan-town", mr: "पाटण", en: "Patan" }],
+      },
+    ],
+  },
 ];
+
+/* ============================================================================
+ * TRANSLATIONS — Marathi (default) <-> English toggle only, per spec
+ * ==========================================================================*/
 
 const translations = {
   mr: {
-    badge: "✨ महाराष्ट्र शासन मान्यताप्राप्त डिजिटल सेवा",
+    langToggleLabel: "भाषा",
     brandTagline: "महाराष्ट्र शासन — डिजिटल भूमी व शेतकरी सेवा केंद्र",
     navHelp: "मदत / Help",
     statusOnline: "सेवा सुरू आहे",
     statusOffline: "सेवा बंद आहे",
     statusChecking: "तपासत आहे…",
+    badge: "✨ महाराष्ट्र शासन मान्यताप्राप्त डिजिटल सेवा",
     heroTitle: "महाराष्ट्रातील शेतकरी व नागरिकांसाठी डिजिटल सेवा केंद्र",
     heroSubtitle: "जमीन नोंदी, दस्तऐवज पडताळणी आणि शासकीय योजना — सर्व एकाच ठिकाणी.",
-    heroSearchPlaceholder: 'उदा. "सात-बारा उतारा म्हणजे काय?" असे विचारा…',
+    heroSearchPlaceholder: 'उदा. "सात-बारा उतारा म्हणजे काय?" असे विचारा किंवा माईकवर बोला…',
+    listening: "ऐकत आहे…",
     cardsTitle: "मुख्य सेवा",
     cardsSubtitle: "खालील सेवेवर स्पर्श करून सविस्तर माहिती व साधने पहा",
     card1Title: "७/१२ व ८-अ उतारा",
@@ -73,42 +447,58 @@ const translations = {
     card4Desc: "कागदी कागदपत्र स्कॅन करून मजकूर मिळवा.",
     cardExplore: "सविस्तर पहा",
     close: "बंद करा",
-    m1Title: "७/१२ व ८-अ उतारा — सविस्तर माहिती",
-    m1Points: [
-      "मालकी हक्क: उताऱ्यावर जमीन मालकाचे नाव, क्षेत्रफळ व हक्क प्रकार (कुळ, वारस इ.) नोंदवलेला असतो.",
-      "पीक नोंदी: प्रत्येक हंगामात घेतलेल्या पिकाची नोंद 'गाव नमुना ७' मध्ये अद्ययावत केली जाते.",
-      "डिजिटल स्वाक्षरी: ऑनलाइन उताऱ्यावर तहसीलदार कार्यालयाची डिजिटल स्वाक्षरी (QR कोडसह) असते — ती अस्सल असल्याचा पुरावा आहे.",
-      "८-अ उतारा: एका खातेदाराच्या सर्व सर्वे नंबरचे एकत्रित क्षेत्रफळ व मालकी दाखवतो.",
-    ],
-    m1SearchLabel: "सर्वे किंवा गट क्रमांक टाका",
+    extractModalTitle: "७/१२ व ८-अ उतारा शोध",
+    stepOf: "पायरी",
+    step1Title: "स्थान निवडा",
+    districtLabel: "जिल्हा",
+    talukaLabel: "तालुका",
+    villageLabel: "गाव",
+    surveyLabel: "सर्वे / गट क्रमांक",
+    surveyPlaceholder: "उदा. 142/3A",
+    selectPlaceholder: "निवडा…",
+    viewExtractButton: "उतारा पहा",
+    backButton: "मागे",
+    extractRecordTitle: "अधिकृत ७/१२ डिजिटल उतारा",
+    extractSeal: "अस्सल डिजिटल नोंद",
+    extractOwner: "जमीन मालकाचे नाव",
+    extractArea: "एकूण क्षेत्रफळ",
+    extractSurveyNo: "सर्वे / गट क्रमांक",
+    extractDistrict: "जिल्हा",
+    extractTaluka: "तालुका",
+    extractVillage: "गाव",
+    extractCrop: "पीक तपशील",
+    extractRights: "इतर हक्क",
+    extractRightsValue: "कोणतीही नोंद नाही",
+    newSearchButton: "नवीन शोध",
     m2Title: "ई-फेरफार व नोंदणी — प्रक्रिया",
     m2Points: [
       "पायरी १: दस्त नोंदणी झाल्यावर (खरेदी, वारस, बक्षीसपत्र इ.) दुय्यम निबंधक कार्यालयाकडून माहिती स्वयंचलित तलाठ्याकडे जाते.",
       "पायरी २: तलाठी 'फेरफार नोंदवही' मध्ये नवीन नोंद तयार करतो — याला 'फेरफार क्रमांक' मिळतो.",
       "पायरी ३: संबंधित हितसंबंधितांना नोटीस दिली जाते; हरकत नसल्यास मंडळ अधिकारी नोंद प्रमाणित करतात.",
-      "पायरी ४: प्रमाणित झाल्यावर ७/१२ उताऱ्यावर मालकी आपोआप अद्ययावत होते — 'महाभूमी' पोर्टलवर स्थिती पाहता येते.",
+      "पायरी ४: प्रमाणित झाल्यावर ७/१२ उताऱ्यावर मालकी आपोआप अद्ययावत होते.",
     ],
     m2Note: "अधिकृत पोर्टल: mahabhumi.gov.in / aaplesarkar.mahaonline.gov.in",
     m3Title: "भू-नकाशा — सविस्तर माहिती",
     m3Points: [
       "सर्वे नंबर टाकून तुमच्या प्लॉटची अचूक सीमारेषा नकाशावर पाहता येते.",
-      "शेजारील सर्वे नंबर, रस्ते व नैसर्गिक सीमा (नदी, नाला) नकाशावर स्पष्ट दिसतात.",
+      "शेजारील सर्वे नंबर, रस्ते व नैसर्गिक सीमा नकाशावर स्पष्ट दिसतात.",
       "मोजणी नकाशा डाउनलोड करून मुद्रित प्रत अधिकृत कामांसाठी वापरता येते.",
       "जमीन वाद किंवा सीमा तपासणीसाठी हा नकाशा प्राथमिक पुरावा मानला जातो.",
     ],
     m3SearchLabel: "सर्वे किंवा गट क्रमांक टाका",
-    m4Points: [
-      "कोणताही स्कॅन केलेला किंवा फोटो काढलेला दस्तऐवज अपलोड करा — मराठी व इंग्रजी दोन्ही भाषेतील मजकूर ओळखला जातो.",
-      "प्रक्रिया पूर्णपणे स्थानिक (ऑफलाइन) असल्याने तुमचा डेटा सुरक्षित राहतो.",
-    ],
+    searchButton: "शोधा",
     ocrModalTitle: "कागदपत्र स्कॅन करा",
+    ocrIntro: "कोणताही स्कॅन केलेला किंवा फोटो काढलेला ७/१२ दस्तऐवज अपलोड करा.",
     ocrDropText: "येथे फाईल टाका",
     ocrDropSubtext: "किंवा फाईल निवडण्यासाठी दाबा",
     ocrBrowse: "फाईल निवडा",
-    ocrUploading: "तपासणी सुरू आहे…",
+    ocrScanning: "कागदपत्र स्कॅन होत आहे…",
     ocrResultTitle: "मिळालेली माहिती",
     ocrRetry: "दुसरी फाईल वापरा",
-    searchButton: "शोधा",
+    ocrFieldOwner: "जमीन मालकाचे नाव",
+    ocrFieldSurvey: "सर्वे क्रमांक",
+    ocrFieldArea: "एकूण क्षेत्रफळ",
+    ocrFieldMutation: "फेरफार क्रमांक",
     chatTitle: "डिजिटल भूमी सहाय्यक",
     chatSubtitle: "अधिकृत नोंदींवर आधारित उत्तरे",
     chatPlaceholder: "येथे तुमचा प्रश्न लिहा…",
@@ -120,28 +510,42 @@ const translations = {
     schemesTitle: "शेतकरी कल्याण योजना",
     schemesSubtitle: "महाराष्ट्र व केंद्र शासनाच्या प्रमुख शेतकरी योजना",
     scheme1Title: "नमो शेतकरी महासन्मान निधी योजना",
-    scheme1Desc: "पात्र शेतकरी कुटुंबांना दरवर्षी ₹6,000 (राज्य शासनाकडून, PM-Kisan व्यतिरिक्त) थेट बँक खात्यात जमा.",
+    scheme1Desc: "पात्र शेतकरी कुटुंबांना दरवर्षी ₹6,000 (राज्य शासनाकडून) थेट बँक खात्यात जमा.",
     scheme1Tag: "₹6,000 / वर्ष",
     scheme2Title: "पीएम किसान सन्मान निधी",
-    scheme2Desc: "केंद्र शासनाकडून पात्र शेतकऱ्यांना दरवर्षी ₹6,000, तीन हप्त्यांमध्ये थेट लाभ हस्तांतरण (DBT).",
+    scheme2Desc: "केंद्र शासनाकडून पात्र शेतकऱ्यांना दरवर्षी ₹6,000, तीन हप्त्यांमध्ये DBT.",
     scheme2Tag: "₹6,000 / वर्ष",
     scheme3Title: "१ रुपयात पीक विमा योजना",
-    scheme3Desc: "फक्त ₹1 भरून पिकाचा विमा उतरवा — नैसर्गिक आपत्ती, कीड व रोगामुळे होणाऱ्या नुकसानीस संरक्षण.",
+    scheme3Desc: "फक्त ₹1 भरून पिकाचा विमा उतरवा — नैसर्गिक आपत्तीपासून संरक्षण.",
     scheme3Tag: "फक्त ₹1",
-    scheme4Title: "मागेल त्याला विहीर / सौर कृषी पंप योजना",
-    scheme4Desc: "सिंचन विहीर अनुदान व सौरऊर्जेवर चालणाऱ्या कृषी पंपासाठी शासकीय अनुदान योजना.",
+    scheme4Title: "सौर कृषी पंप योजना",
+    scheme4Desc: "सौरऊर्जेवर चालणाऱ्या कृषी पंपासाठी शासकीय अनुदान योजना.",
     scheme4Tag: "अनुदान योजना",
     schemeLearnMore: "अधिक माहिती",
+    quizButtonLabel: "पात्रता तपासणी सुरू करा",
+    quizModalTitle: "पात्रता तपासणी",
+    quizQ1: "तुमच्या जमिनीचे क्षेत्रफळ किती आहे?",
+    quizQ1OptA: "२ हेक्टरपेक्षा कमी",
+    quizQ1OptB: "२ हेक्टरपेक्षा जास्त",
+    quizQ2: "तुमच्याकडे पाण्याचा स्रोत (विहीर/बोअरवेल) उपलब्ध आहे का?",
+    quizQ3: "तुम्ही सध्या पीएम किसान योजनेचा लाभ घेत आहात का?",
+    quizOptYes: "होय",
+    quizOptNo: "नाही",
+    quizCheckButton: "पात्रता तपासा",
+    quizResultTitle: "तुमचे पात्रता निकाल",
+    eligible: "पात्र",
+    notEligible: "अपात्र",
+    quizRetry: "पुन्हा तपासा",
     guideTitle: "नागरिकांसाठी सोप्या पायऱ्या",
     guideSubtitle: "७/१२ उतारा कसा वाचावा व डिजिटल स्वाक्षरी कशी तपासावी",
     guideStep1Title: "उतारा डाउनलोड करा",
     guideStep1Desc: "'भू-नकाशा' किंवा 'महाभूमी' पोर्टलवरून सर्वे क्रमांक टाकून अधिकृत PDF उतारा मिळवा.",
     guideStep2Title: "मालकी रकाना तपासा",
-    guideStep2Desc: "उताऱ्याच्या वरील भागात मालकाचे नाव, खाते क्रमांक व क्षेत्रफळ (हेक्टर/आर) बरोबर आहे का पहा.",
+    guideStep2Desc: "उताऱ्याच्या वरील भागात मालकाचे नाव, खाते क्रमांक व क्षेत्रफळ बरोबर आहे का पहा.",
     guideStep3Title: "इतर हक्क रकाना वाचा",
-    guideStep3Desc: "कर्ज, बोजा किंवा कुळ हक्क नोंदवलेला असल्यास तो 'इतर हक्क' या रकान्यात दिसतो — व्यवहारापूर्वी हा भाग जरूर वाचा.",
+    guideStep3Desc: "कर्ज, बोजा किंवा कुळ हक्क नोंदवलेला असल्यास तो 'इतर हक्क' रकान्यात दिसतो.",
     guideStep4Title: "डिजिटल स्वाक्षरी पडताळा",
-    guideStep4Desc: "उताऱ्याच्या तळाशी असलेला QR कोड स्कॅन करा — तो अधिकृत सर्व्हरवरील नोंदीशी जुळतो का ते तपासा.",
+    guideStep4Desc: "उताऱ्याच्या तळाशी असलेला QR कोड स्कॅन करून अधिकृत नोंदीशी जुळतो का ते तपासा.",
     footerTrust1: "महाराष्ट्र शासन मान्यताप्राप्त",
     footerTrust2: "डेटा सुरक्षा अनुपालन",
     footerTrust3: "पूर्णपणे ऑफलाइन कार्यक्षम",
@@ -151,120 +555,18 @@ const translations = {
     footerLine1: "जिल्हा महसूल विभाग, महाराष्ट्र शासन यांच्या सहकार्याने",
     footerLine2: "© 2026 भूमी ग्रिड — जिल्हा प्रशासन डिजिटल उपक्रम",
   },
-  hi: {
-    badge: "✨ महाराष्ट्र शासन द्वारा मान्यता प्राप्त डिजिटल सेवा",
-    brandTagline: "महाराष्ट्र शासन — डिजिटल भूमि व किसान सेवा केंद्र",
-    navHelp: "मदत / Help",
-    statusOnline: "सेवा चालू है",
-    statusOffline: "सेवा बंद है",
-    statusChecking: "जाँच हो रही है…",
-    heroTitle: "महाराष्ट्र के किसानों और नागरिकों के लिए डिजिटल सेवा केंद्र",
-    heroSubtitle: "भूमि रिकॉर्ड, दस्तावेज़ सत्यापन और सरकारी योजनाएं — सब एक ही जगह।",
-    heroSearchPlaceholder: 'जैसे "7/12 उद्धरण क्या है?" पूछें…',
-    cardsTitle: "मुख्य सेवाएं",
-    cardsSubtitle: "नीचे दी गई सेवा पर टैप करके विस्तृत जानकारी व उपकरण देखें",
-    card1Title: "7/12 व 8-अ उद्धरण",
-    card1Sub: "7/12 & 8A Extract",
-    card1Desc: "स्वामित्व अधिकार, फसल रिकॉर्ड व डिजिटल हस्ताक्षर जांचें।",
-    card2Title: "ई-फेरफार व नोंदणी",
-    card2Sub: "E-Ferfar & Mutation",
-    card2Desc: "उत्तराधिकार व स्वामित्व हस्तांतरण रिकॉर्ड ऑनलाइन अपडेट करें।",
-    card3Title: "भू-नक्शा",
-    card3Sub: "Bhu-Naksha / Cadastral Map",
-    card3Desc: "अपनी भूमि की सीमाएं व सर्वे नक्शा देखें।",
-    card4Title: "दस्तावेज़ OCR स्कैनर",
-    card4Sub: "Document Scanner",
-    card4Desc: "कागज़ी दस्तावेज़ स्कैन करके टेक्स्ट पाएं।",
-    cardExplore: "विस्तार से देखें",
-    close: "बंद करें",
-    m1Title: "7/12 व 8-अ उद्धरण — विस्तृत जानकारी",
-    m1Points: [
-      "स्वामित्व अधिकार: उद्धरण पर भूमि मालिक का नाम, क्षेत्रफल व अधिकार प्रकार दर्ज होता है।",
-      "फसल रिकॉर्ड: हर मौसम की फसल की जानकारी 'गाव नमुना 7' में अपडेट की जाती है।",
-      "डिजिटल हस्ताक्षर: ऑनलाइन उद्धरण पर तहसीलदार कार्यालय का डिजिटल हस्ताक्षर (QR कोड सहित) होता है — यह प्रामाणिकता का प्रमाण है।",
-      "8-अ उद्धरण: एक खातेदार के सभी सर्वे नंबरों का संयुक्त क्षेत्रफल व स्वामित्व दिखाता है।",
-    ],
-    m1SearchLabel: "सर्वे या गट नंबर डालें",
-    m2Title: "ई-फेरफार व नोंदणी — प्रक्रिया",
-    m2Points: [
-      "चरण 1: दस्तावेज़ पंजीकरण (खरीद, उत्तराधिकार, दान आदि) के बाद उप-निबंधक कार्यालय से जानकारी स्वतः तलाठी को जाती है।",
-      "चरण 2: तलाठी 'फेरफार पंजी' में नई प्रविष्टि बनाता है — इसे 'फेरफार नंबर' मिलता है।",
-      "चरण 3: संबंधित पक्षों को सूचना दी जाती है; आपत्ति न होने पर मंडल अधिकारी प्रविष्टि प्रमाणित करते हैं।",
-      "चरण 4: प्रमाणित होने पर 7/12 उद्धरण पर स्वामित्व अपने आप अपडेट होता है — 'महाभूमि' पोर्टल पर स्थिति देखी जा सकती है।",
-    ],
-    m2Note: "आधिकारिक पोर्टल: mahabhumi.gov.in / aaplesarkar.mahaonline.gov.in",
-    m3Title: "भू-नक्शा — विस्तृत जानकारी",
-    m3Points: [
-      "सर्वे नंबर डालकर अपने प्लॉट की सटीक सीमा नक्शे पर देखी जा सकती है।",
-      "आसपास के सर्वे नंबर, सड़कें व प्राकृतिक सीमाएं (नदी, नाला) नक्शे पर स्पष्ट दिखती हैं।",
-      "मापन नक्शा डाउनलोड करके मुद्रित प्रति आधिकारिक कार्यों में उपयोग की जा सकती है।",
-      "भूमि विवाद या सीमा जांच के लिए यह नक्शा प्राथमिक प्रमाण माना जाता है।",
-    ],
-    m3SearchLabel: "सर्वे या गट नंबर डालें",
-    m4Points: [
-      "कोई भी स्कैन किया गया या फोटो खींचा गया दस्तावेज़ अपलोड करें — मराठी व अंग्रेज़ी दोनों भाषाओं का टेक्स्ट पहचाना जाता है।",
-      "प्रक्रिया पूरी तरह स्थानीय (ऑफ़लाइन) होने से आपका डेटा सुरक्षित रहता है।",
-    ],
-    ocrModalTitle: "दस्तावेज़ स्कैन करें",
-    ocrDropText: "फ़ाइल यहाँ छोड़ें",
-    ocrDropSubtext: "या फ़ाइल चुनने के लिए दबाएं",
-    ocrBrowse: "फ़ाइल चुनें",
-    ocrUploading: "जाँच हो रही है…",
-    ocrResultTitle: "प्राप्त जानकारी",
-    ocrRetry: "दूसरी फ़ाइल आज़माएं",
-    searchButton: "खोजें",
-    chatTitle: "डिजिटल भूमि सहायक",
-    chatSubtitle: "आधिकारिक रिकॉर्ड पर आधारित उत्तर",
-    chatPlaceholder: "अपना प्रश्न यहाँ लिखें…",
-    chatQuickPrompts: [
-      "7/12 उद्धरण क्या है?",
-      "फेरफार के लिए कौन से दस्तावेज़ चाहिए?",
-      "फसल बीमा योजना के लिए आवेदन कैसे करें?",
-    ],
-    schemesTitle: "किसान कल्याण योजनाएं",
-    schemesSubtitle: "महाराष्ट्र व केंद्र शासन की प्रमुख किसान योजनाएं",
-    scheme1Title: "नमो शेतकरी महासन्मान निधी योजना",
-    scheme1Desc: "पात्र किसान परिवारों को हर साल ₹6,000 (राज्य शासन से, PM-Kisan के अतिरिक्त) सीधे बैंक खाते में जमा।",
-    scheme1Tag: "₹6,000 / वर्ष",
-    scheme2Title: "पीएम किसान सम्मान निधि",
-    scheme2Desc: "केंद्र शासन से पात्र किसानों को हर साल ₹6,000, तीन किस्तों में सीधे लाभ हस्तांतरण (DBT)।",
-    scheme2Tag: "₹6,000 / वर्ष",
-    scheme3Title: "1 रुपये में फसल बीमा योजना",
-    scheme3Desc: "केवल ₹1 देकर फसल का बीमा कराएं — प्राकृतिक आपदा, कीट व रोग से होने वाले नुकसान से सुरक्षा।",
-    scheme3Tag: "केवल ₹1",
-    scheme4Title: "मागेल त्याला विहीर / सौर कृषी पंप योजना",
-    scheme4Desc: "सिंचाई कुआं अनुदान व सौर ऊर्जा से चलने वाले कृषि पंप के लिए सरकारी अनुदान योजना।",
-    scheme4Tag: "अनुदान योजना",
-    schemeLearnMore: "अधिक जानकारी",
-    guideTitle: "नागरिकों के लिए सरल चरण",
-    guideSubtitle: "7/12 उद्धरण कैसे पढ़ें व डिजिटल हस्ताक्षर कैसे जांचें",
-    guideStep1Title: "उद्धरण डाउनलोड करें",
-    guideStep1Desc: "'भू-नक्शा' या 'महाभूमि' पोर्टल से सर्वे नंबर डालकर आधिकारिक PDF उद्धरण प्राप्त करें।",
-    guideStep2Title: "स्वामित्व कॉलम जांचें",
-    guideStep2Desc: "उद्धरण के ऊपरी भाग में मालिक का नाम, खाता नंबर व क्षेत्रफल (हेक्टेयर/आर) सही है या नहीं देखें।",
-    guideStep3Title: "अन्य अधिकार कॉलम पढ़ें",
-    guideStep3Desc: "ऋण, बोझ या काश्तकारी अधिकार दर्ज हो तो वह 'अन्य अधिकार' कॉलम में दिखता है — लेनदेन से पहले यह भाग ज़रूर पढ़ें।",
-    guideStep4Title: "डिजिटल हस्ताक्षर सत्यापित करें",
-    guideStep4Desc: "उद्धरण के नीचे मौजूद QR कोड स्कैन करें — जांचें कि वह आधिकारिक सर्वर के रिकॉर्ड से मेल खाता है या नहीं।",
-    footerTrust1: "महाराष्ट्र शासन द्वारा मान्यता प्राप्त",
-    footerTrust2: "डेटा सुरक्षा अनुपालन",
-    footerTrust3: "पूर्णतः ऑफ़लाइन सक्षम",
-    statUsers: "नागरिकों को सहायता",
-    statAccuracy: "सटीकता",
-    statLanguages: "भाषा समर्थन",
-    footerLine1: "जिला राजस्व विभाग, महाराष्ट्र शासन के सहयोग से",
-    footerLine2: "© 2026 भूमि ग्रिड — जिला प्रशासन डिजिटल पहल",
-  },
   en: {
-    badge: "✨ Recognized Digital Service by Govt. of Maharashtra",
+    langToggleLabel: "Language",
     brandTagline: "Government of Maharashtra — Digital Land & Farmer Service Centre",
     navHelp: "मदत / Help",
     statusOnline: "Service Online",
     statusOffline: "Service Offline",
     statusChecking: "Checking…",
+    badge: "✨ Recognized Digital Service by Govt. of Maharashtra",
     heroTitle: "A digital service centre for Maharashtra's farmers and citizens",
     heroSubtitle: "Land records, document verification, and government schemes — all in one place.",
-    heroSearchPlaceholder: 'Ask e.g. "What is a 7/12 extract?"',
+    heroSearchPlaceholder: 'Ask e.g. "What is a 7/12 extract?" or use the mic…',
+    listening: "Listening…",
     cardsTitle: "Core Services",
     cardsSubtitle: "Tap a service below for detailed information and tools",
     card1Title: "7/12 & 8A Extract",
@@ -281,42 +583,58 @@ const translations = {
     card4Desc: "Scan a paper document to extract its text.",
     cardExplore: "Explore Details",
     close: "Close",
-    m1Title: "7/12 & 8A Extract — Detailed Information",
-    m1Points: [
-      "Ownership rights: The extract records the landowner's name, area, and type of right (tenancy, inheritance, etc.).",
-      "Crop records: Each season's cultivated crop is updated in 'Gaon Namuna 7'.",
-      "Digital signature: The online extract carries the Tehsildar office's digital signature (with QR code) — proof of authenticity.",
-      "8A extract: Shows the combined area and ownership across all survey numbers held by one account holder.",
-    ],
-    m1SearchLabel: "Enter survey or Gat number",
+    extractModalTitle: "7/12 & 8A Extract Search",
+    stepOf: "Step",
+    step1Title: "Select Location",
+    districtLabel: "District",
+    talukaLabel: "Taluka",
+    villageLabel: "Village",
+    surveyLabel: "Survey / Gat Number",
+    surveyPlaceholder: "e.g. 142/3A",
+    selectPlaceholder: "Select…",
+    viewExtractButton: "View Extract",
+    backButton: "Back",
+    extractRecordTitle: "Official 7/12 Digital Extract",
+    extractSeal: "Authentic Digital Record",
+    extractOwner: "Landowner Name",
+    extractArea: "Total Area",
+    extractSurveyNo: "Survey / Gat Number",
+    extractDistrict: "District",
+    extractTaluka: "Taluka",
+    extractVillage: "Village",
+    extractCrop: "Crop Details",
+    extractRights: "Other Rights",
+    extractRightsValue: "No entries recorded",
+    newSearchButton: "New Search",
     m2Title: "E-Ferfar & Mutation — Process",
     m2Points: [
       "Step 1: After a deed is registered (sale, inheritance, gift, etc.), details are auto-forwarded from the Sub-Registrar's office to the Talathi.",
       "Step 2: The Talathi creates a new entry in the 'Mutation Register' — assigned a 'Ferfar number'.",
       "Step 3: Concerned parties are notified; if there is no objection, the Circle Officer certifies the entry.",
-      "Step 4: Once certified, ownership on the 7/12 extract updates automatically — status can be tracked on the 'Mahabhumi' portal.",
+      "Step 4: Once certified, ownership on the 7/12 extract updates automatically.",
     ],
     m2Note: "Official portal: mahabhumi.gov.in / aaplesarkar.mahaonline.gov.in",
     m3Title: "Bhu-Naksha — Detailed Information",
     m3Points: [
       "Enter a survey number to view your plot's exact boundary on the map.",
-      "Adjacent survey numbers, roads, and natural boundaries (rivers, streams) are clearly shown.",
+      "Adjacent survey numbers, roads, and natural boundaries are clearly shown.",
       "Download the measurement map — the printed copy can be used for official work.",
       "This map is treated as primary evidence for land disputes or boundary verification.",
     ],
     m3SearchLabel: "Enter survey or Gat number",
-    m4Points: [
-      "Upload any scanned or photographed document — text is recognized in both Marathi and English.",
-      "Processing happens fully on-device (offline), so your data stays secure.",
-    ],
+    searchButton: "Search",
     ocrModalTitle: "Scan a Document",
+    ocrIntro: "Upload any scanned or photographed 7/12 document.",
     ocrDropText: "Drop the file here",
     ocrDropSubtext: "or tap to choose a file",
     ocrBrowse: "Choose File",
-    ocrUploading: "Processing…",
+    ocrScanning: "Scanning document…",
     ocrResultTitle: "Extracted Information",
     ocrRetry: "Try Another File",
-    searchButton: "Search",
+    ocrFieldOwner: "Landowner Name",
+    ocrFieldSurvey: "Survey Number",
+    ocrFieldArea: "Total Area",
+    ocrFieldMutation: "Mutation Number",
     chatTitle: "Digital Land Assistant",
     chatSubtitle: "Answers grounded in official records",
     chatPlaceholder: "Type your question here…",
@@ -328,28 +646,42 @@ const translations = {
     schemesTitle: "Farmer Welfare Schemes",
     schemesSubtitle: "Key farmer schemes from the Maharashtra and Central Governments",
     scheme1Title: "Namo Shetkari Mahasanman Nidhi",
-    scheme1Desc: "Eligible farmer families receive ₹6,000/year (from the State Govt., in addition to PM-Kisan) directly to their bank account.",
+    scheme1Desc: "Eligible farmer families receive ₹6,000/year (from the State Govt.) directly to their bank account.",
     scheme1Tag: "₹6,000 / year",
     scheme2Title: "PM-Kisan Samman Nidhi",
-    scheme2Desc: "Central Govt. direct benefit transfer (DBT) of ₹6,000/year to eligible farmers, in three installments.",
+    scheme2Desc: "Central Govt. DBT of ₹6,000/year to eligible farmers, in three installments.",
     scheme2Tag: "₹6,000 / year",
     scheme3Title: "₹1 Crop Insurance Scheme",
-    scheme3Desc: "Insure your crop for just ₹1 — protection against loss from natural disasters, pests, and disease.",
+    scheme3Desc: "Insure your crop for just ₹1 — protection against loss from natural disasters.",
     scheme3Tag: "Just ₹1",
-    scheme4Title: "Well & Solar Farm Pump Scheme",
-    scheme4Desc: "Government subsidy for irrigation wells and solar-powered agricultural pumps.",
+    scheme4Title: "Solar Farm Pump Scheme",
+    scheme4Desc: "Government subsidy for solar-powered agricultural pumps.",
     scheme4Tag: "Subsidy Scheme",
     schemeLearnMore: "Learn More",
+    quizButtonLabel: "Start Eligibility Check",
+    quizModalTitle: "Eligibility Check",
+    quizQ1: "What is your land holding size?",
+    quizQ1OptA: "Less than 2 Hectares",
+    quizQ1OptB: "More than 2 Hectares",
+    quizQ2: "Do you have a water source (well/borewell) available?",
+    quizQ3: "Are you currently receiving PM-Kisan benefits?",
+    quizOptYes: "Yes",
+    quizOptNo: "No",
+    quizCheckButton: "Check Eligibility",
+    quizResultTitle: "Your Eligibility Results",
+    eligible: "Eligible",
+    notEligible: "Not Eligible",
+    quizRetry: "Check Again",
     guideTitle: "Simple Steps for Citizens",
     guideSubtitle: "How to read a 7/12 extract and verify its digital signature",
     guideStep1Title: "Download the Extract",
     guideStep1Desc: "Get the official PDF extract by entering your survey number on the 'Bhu-Naksha' or 'Mahabhumi' portal.",
     guideStep2Title: "Check the Ownership Column",
-    guideStep2Desc: "Verify the owner's name, account number, and area (hectare/are) in the top section of the extract.",
+    guideStep2Desc: "Verify the owner's name, account number, and area in the top section of the extract.",
     guideStep3Title: "Read the 'Other Rights' Column",
-    guideStep3Desc: "Any loan, encumbrance, or tenancy right appears in the 'Other Rights' column — always read this before a transaction.",
+    guideStep3Desc: "Any loan, encumbrance, or tenancy right appears in the 'Other Rights' column.",
     guideStep4Title: "Verify the Digital Signature",
-    guideStep4Desc: "Scan the QR code at the bottom of the extract to confirm it matches the record on the official server.",
+    guideStep4Desc: "Scan the QR code at the bottom of the extract to confirm it matches the official record.",
     footerTrust1: "Recognized by Govt. of Maharashtra",
     footerTrust2: "Data Privacy Compliant",
     footerTrust3: "Fully Offline-Capable",
@@ -362,7 +694,8 @@ const translations = {
 };
 
 /* ============================================================================
- * BACKEND HELPERS — plain fetch
+ * BACKEND HELPERS — plain fetch (health check + AI chat only; the 7/12
+ * search and OCR flows are simulated per this iteration's spec)
  * ==========================================================================*/
 
 async function checkBackendHealth() {
@@ -377,14 +710,6 @@ async function checkBackendHealth() {
   }
 }
 
-async function uploadDocumentForOcr(file) {
-  const formData = new FormData();
-  formData.append("file", file);
-  const response = await fetch(`${API_BASE_URL}/api/ocr/scan`, { method: "POST", body: formData });
-  if (!response.ok) throw new Error(`OCR request failed (${response.status})`);
-  return response.json();
-}
-
 async function sendChatMessage(message, languageCode) {
   const response = await fetch(`${API_BASE_URL}/api/chat/query`, {
     method: "POST",
@@ -395,12 +720,26 @@ async function sendChatMessage(message, languageCode) {
   return response.json();
 }
 
-async function queryLandRecord(surveyNumber) {
-  const response = await fetch(
-    `${API_BASE_URL}/api/records/query?survey_number=${encodeURIComponent(surveyNumber)}`
-  );
-  if (!response.ok) throw new Error(`Record lookup failed (${response.status})`);
-  return response.json();
+/* ============================================================================
+ * WEB SPEECH API HELPER
+ * ==========================================================================*/
+
+function startSpeechRecognition(langCode, onResult, onEnd) {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) return false;
+
+  const recognition = new SpeechRecognition();
+  recognition.lang = langCode === "en" ? "en-IN" : "mr-IN";
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+  recognition.onresult = (event) => {
+    const transcript = event.results[0]?.[0]?.transcript ?? "";
+    onResult(transcript);
+  };
+  recognition.onerror = () => onEnd();
+  recognition.onend = () => onEnd();
+  recognition.start();
+  return true;
 }
 
 /* ============================================================================
@@ -458,10 +797,10 @@ function ConnectionStatus({ t }) {
 }
 
 /* ============================================================================
- * HEADER — BHUMIGRID branding (no "AI" in logo text)
+ * HEADER — Marathi <-> English toggle only
  * ==========================================================================*/
 
-function Header({ t, activeLanguage, onLanguageChange, onHelpClick }) {
+function Header({ t, lang, onLanguageChange, onHelpClick }) {
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/60 bg-white/70 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -475,19 +814,25 @@ function Header({ t, activeLanguage, onLanguageChange, onHelpClick }) {
           </div>
         </div>
 
-        <div className="hidden items-center gap-1 rounded-full border border-slate-200/80 bg-white/70 p-1 backdrop-blur-md md:flex">
-          {LANGUAGES.map((lang) => (
-            <button
-              key={lang.code}
-              type="button"
-              onClick={() => onLanguageChange(lang.code)}
-              className={`min-h-[40px] rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors lang-devanagari ${
-                lang.code === activeLanguage ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              {lang.label}
-            </button>
-          ))}
+        <div className="flex items-center gap-1 rounded-full border border-slate-200/80 bg-white/70 p-1 backdrop-blur-md">
+          <button
+            type="button"
+            onClick={() => onLanguageChange("mr")}
+            className={`min-h-[40px] rounded-full px-4 py-1.5 text-sm font-bold transition-colors lang-devanagari ${
+              lang === "mr" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            मराठी
+          </button>
+          <button
+            type="button"
+            onClick={() => onLanguageChange("en")}
+            className={`min-h-[40px] rounded-full px-4 py-1.5 text-sm font-bold transition-colors ${
+              lang === "en" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            English
+          </button>
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
@@ -502,31 +847,27 @@ function Header({ t, activeLanguage, onLanguageChange, onHelpClick }) {
           </button>
         </div>
       </div>
-
-      <div className="flex justify-center gap-1 border-t border-slate-200/60 bg-white/60 p-2 backdrop-blur-md md:hidden">
-        {LANGUAGES.map((lang) => (
-          <button
-            key={lang.code}
-            type="button"
-            onClick={() => onLanguageChange(lang.code)}
-            className={`min-h-[40px] rounded-full px-3.5 py-1.5 text-sm font-semibold lang-devanagari ${
-              lang.code === activeLanguage ? "bg-slate-900 text-white" : "text-slate-600"
-            }`}
-          >
-            {lang.label}
-          </button>
-        ))}
-      </div>
     </header>
   );
 }
 
 /* ============================================================================
- * HERO
+ * HERO — with live Web Speech API mic
  * ==========================================================================*/
 
-function Hero({ t, onSearchSubmit }) {
+function Hero({ t, lang, onSearchSubmit }) {
   const [query, setQuery] = useState("");
+  const [isListening, setIsListening] = useState(false);
+
+  function handleMicClick() {
+    if (isListening) return;
+    const started = startSpeechRecognition(
+      lang,
+      (transcript) => setQuery(transcript),
+      () => setIsListening(false)
+    );
+    if (started) setIsListening(true);
+  }
 
   return (
     <section className="relative overflow-hidden px-4 pb-14 pt-14 sm:px-6 sm:pt-20">
@@ -555,13 +896,16 @@ function Hero({ t, onSearchSubmit }) {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.heroSearchPlaceholder}
+            placeholder={isListening ? t.listening : t.heroSearchPlaceholder}
             className="min-h-[48px] flex-1 bg-transparent px-1 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none lang-devanagari"
           />
           <button
             type="button"
-            onClick={() => onSearchSubmit("__voice__")}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
+            onClick={handleMicClick}
+            aria-pressed={isListening}
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors ${
+              isListening ? "bg-orange-500 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
             aria-label="Voice input"
           >
             <Mic className="h-5 w-5" />
@@ -669,7 +1013,7 @@ function CoreServicesGrid({ t, onOpen712, onOpenFerfar, onOpenMap, onOpenOcr }) 
 }
 
 /* ============================================================================
- * SCHEMES SECTION
+ * SCHEMES SECTION + QUIZ TRIGGER
  * ==========================================================================*/
 
 function SchemeCard({ icon: Icon, gradient, title, desc, tag, learnMoreLabel }) {
@@ -691,15 +1035,25 @@ function SchemeCard({ icon: Icon, gradient, title, desc, tag, learnMoreLabel }) 
   );
 }
 
-function SchemesSection({ t }) {
+function SchemesSection({ t, onOpenQuiz }) {
   return (
     <section className="bg-[#F8FAFC] px-4 py-14 sm:px-6">
       <div className="mx-auto max-w-6xl">
-        <div className="text-center">
-          <h2 className="font-display text-2xl font-extrabold text-slate-900 lang-devanagari sm:text-3xl">
-            {t.schemesTitle}
-          </h2>
-          <p className="mt-2 text-sm text-slate-500 lang-devanagari">{t.schemesSubtitle}</p>
+        <div className="flex flex-col items-center gap-4 text-center">
+          <div>
+            <h2 className="font-display text-2xl font-extrabold text-slate-900 lang-devanagari sm:text-3xl">
+              {t.schemesTitle}
+            </h2>
+            <p className="mt-2 text-sm text-slate-500 lang-devanagari">{t.schemesSubtitle}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenQuiz}
+            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-500 to-green-500 px-6 py-3 text-sm font-bold text-white shadow-sm transition-transform hover:scale-105 lang-devanagari"
+          >
+            <ClipboardCheck className="h-5 w-5" />
+            {t.quizButtonLabel}
+          </button>
         </div>
         <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <SchemeCard
@@ -825,66 +1179,233 @@ function InfoBulletList({ points }) {
   );
 }
 
+function SelectField({ label, value, onChange, options, placeholder, disabled }) {
+  return (
+    <div>
+      <label className="block text-sm font-bold text-slate-700 lang-devanagari">{label}</label>
+      <div className="relative mt-1.5">
+        <select
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          disabled={disabled}
+          className="min-h-[48px] w-full appearance-none rounded-2xl border border-slate-200 bg-white px-4 pr-10 text-sm text-slate-900 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 lang-devanagari"
+        >
+          <option value="">{placeholder}</option>
+          {options.map((opt) => (
+            <option key={opt.id} value={opt.id}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      </div>
+    </div>
+  );
+}
+
 /* ============================================================================
- * 7/12 & 8A MODAL — info + functional survey search
+ * 7/12 & 8A MULTI-STEP SEARCH MODAL
  * ==========================================================================*/
 
-function Extract712Modal({ t, onClose }) {
-  const [surveyNumber, setSurveyNumber] = useState("");
-  const [status, setStatus] = useState("idle");
-  const [record, setRecord] = useState(null);
-  const [errorMessage, setErrorMessage] = useState("");
+const MOCK_OWNER_NAMES = ["श्री. रामचंद्र पाटील", "श्रीमती सुनीता जाधव", "श्री. विठ्ठल शिंदे"];
+const MOCK_CROPS = ["ऊस (Sugarcane)", "कापूस (Cotton)", "सोयाबीन (Soybean)", "ज्वारी (Jowar)"];
 
-  async function handleSearch(e) {
-    e.preventDefault();
-    if (!surveyNumber.trim()) return;
-    setStatus("loading");
-    setErrorMessage("");
-    try {
-      const result = await queryLandRecord(surveyNumber.trim());
-      setRecord(result);
-      setStatus("done");
-    } catch (err) {
-      setErrorMessage(err?.message ?? "नोंद सापडली नाही.");
-      setStatus("error");
-    }
+function Extract712Modal({ t, lang, onClose }) {
+  const [step, setStep] = useState(1);
+  const [districtId, setDistrictId] = useState("");
+  const [talukaId, setTalukaId] = useState("");
+  const [villageId, setVillageId] = useState("");
+  const [surveyNumber, setSurveyNumber] = useState("");
+  const [record, setRecord] = useState(null);
+
+  // Cascading lookups derived from MAHARASHTRA_LOCATION_DATA — each level
+  // is only ever computed from the currently selected parent, so a stale
+  // child selection can never survive a parent change (enforced below in
+  // the onChange handlers, which explicitly clear descendants).
+  const district = MAHARASHTRA_LOCATION_DATA.find((d) => d.id === districtId);
+  const taluka = district?.talukas.find((tk) => tk.id === talukaId);
+  const villages = taluka?.villages ?? [];
+
+  const districtOptions = MAHARASHTRA_LOCATION_DATA.map((d) => ({
+    id: d.id,
+    label: lang === "mr" ? d.mr : d.en,
+  }));
+  const talukaOptions = (district?.talukas ?? []).map((tk) => ({
+    id: tk.id,
+    label: lang === "mr" ? tk.mr : tk.en,
+  }));
+  const villageOptions = villages.map((v) => ({ id: v.id, label: lang === "mr" ? v.mr : v.en }));
+
+  const canViewExtract = districtId && talukaId && villageId && surveyNumber.trim();
+
+  function handleDistrictChange(val) {
+    setDistrictId(val);
+    setTalukaId(""); // clear dependent selections on every district change
+    setVillageId("");
+  }
+
+  function handleTalukaChange(val) {
+    setTalukaId(val);
+    setVillageId(""); // clear dependent selection on every taluka change
+  }
+
+  function handleViewExtract() {
+    const village = villages.find((v) => v.id === villageId);
+    const seed = surveyNumber.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    setRecord({
+      owner: MOCK_OWNER_NAMES[seed % MOCK_OWNER_NAMES.length],
+      area: `${(0.4 + (seed % 30) / 10).toFixed(2)} हे. / ${seed % 40} आर`,
+      crop: MOCK_CROPS[seed % MOCK_CROPS.length],
+      // Selected location flows straight into the extract — this is the
+      // exact district/taluka/village the citizen picked in Step 1, not
+      // a re-derived or re-randomized value.
+      district: lang === "mr" ? district?.mr : district?.en,
+      taluka: lang === "mr" ? taluka?.mr : taluka?.en,
+      village: lang === "mr" ? village?.mr : village?.en,
+      surveyNumber,
+    });
+    setStep(2);
+  }
+
+  function handleReset() {
+    setStep(1);
+    setSurveyNumber("");
+    setRecord(null);
   }
 
   return (
-    <FullscreenModal title={t.m1Title} closeLabel={t.close} accent="from-orange-400 to-amber-500" onClose={onClose}>
-      <InfoBulletList points={t.m1Points} />
-      <div className="mt-6 border-t border-slate-100 pt-6">
-        <label className="block text-sm font-bold text-slate-700 lang-devanagari">{t.m1SearchLabel}</label>
-        <form onSubmit={handleSearch} className="mt-2 flex gap-2">
-          <input
-            type="text"
-            value={surveyNumber}
-            onChange={(e) => setSurveyNumber(e.target.value)}
-            placeholder="उदा. 142/3A"
-            className="min-h-[48px] flex-1 rounded-full border border-slate-200 bg-white px-4 font-mono text-sm text-slate-900 placeholder:text-slate-400"
+    <FullscreenModal title={t.extractModalTitle} closeLabel={t.close} accent="from-orange-400 to-amber-500" onClose={onClose}>
+      <p className="mb-4 text-xs font-semibold uppercase tracking-wide text-slate-400">
+        {t.stepOf} {step} / 2
+      </p>
+
+      {step === 1 && (
+        <div className="space-y-4">
+          <h3 className="font-display text-lg font-bold text-slate-900 lang-devanagari">{t.step1Title}</h3>
+          <SelectField
+            label={t.districtLabel}
+            value={districtId}
+            onChange={handleDistrictChange}
+            options={districtOptions}
+            placeholder={t.selectPlaceholder}
           />
+          <SelectField
+            label={t.talukaLabel}
+            value={talukaId}
+            onChange={handleTalukaChange}
+            options={talukaOptions}
+            placeholder={t.selectPlaceholder}
+            disabled={!districtId}
+          />
+          <SelectField
+            label={t.villageLabel}
+            value={villageId}
+            onChange={setVillageId}
+            options={villageOptions}
+            placeholder={t.selectPlaceholder}
+            disabled={!talukaId}
+          />
+          <div>
+            <label className="block text-sm font-bold text-slate-700 lang-devanagari">{t.surveyLabel}</label>
+            <input
+              type="text"
+              value={surveyNumber}
+              onChange={(e) => setSurveyNumber(e.target.value)}
+              placeholder={t.surveyPlaceholder}
+              className="mt-1.5 min-h-[48px] w-full rounded-2xl border border-slate-200 bg-white px-4 font-mono text-sm text-slate-900 placeholder:text-slate-400"
+            />
+          </div>
           <button
-            type="submit"
-            disabled={status === "loading"}
-            className="flex min-h-[48px] items-center gap-2 rounded-full bg-gradient-to-r from-orange-400 to-amber-500 px-5 text-sm font-bold text-white disabled:opacity-50 lang-devanagari"
+            type="button"
+            onClick={handleViewExtract}
+            disabled={!canViewExtract}
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 px-5 py-3 text-sm font-bold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-40 lang-devanagari"
           >
-            {status === "loading" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-            {t.searchButton}
+            {t.viewExtractButton}
+            <ArrowRight className="h-4 w-4" />
           </button>
-        </form>
-        {status === "done" && record && (
-          <pre className="mt-5 max-h-56 overflow-auto whitespace-pre-wrap rounded-2xl border border-slate-200 bg-slate-50 p-4 font-mono text-sm text-slate-700">
-            {JSON.stringify(record, null, 2)}
-          </pre>
-        )}
-        {status === "error" && <p className="mt-4 text-sm font-medium text-orange-600">{errorMessage}</p>}
-      </div>
+        </div>
+      )}
+
+      {step === 2 && record && (
+        <div className="space-y-4">
+          <div className="relative overflow-hidden rounded-3xl border-2 border-orange-200 bg-gradient-to-br from-orange-50 via-white to-amber-50 p-6">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-6 -top-2 flex h-32 w-32 rotate-[18deg] items-center justify-center rounded-full border-4 border-orange-300/50 text-center opacity-30"
+            >
+              <span className="font-display text-[10px] font-extrabold leading-tight text-orange-600 lang-devanagari">
+                {t.extractSeal}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 text-orange-700">
+              <ShieldCheck className="h-5 w-5" />
+              <h3 className="font-display text-base font-bold lang-devanagari">{t.extractRecordTitle}</h3>
+            </div>
+
+            <dl className="mt-5 space-y-3 text-sm">
+              <div className="flex justify-between gap-3 border-b border-orange-100 pb-2">
+                <dt className="font-semibold text-slate-500 lang-devanagari">{t.extractOwner}</dt>
+                <dd className="text-right font-bold text-slate-900 lang-devanagari">{record.owner}</dd>
+              </div>
+              <div className="flex justify-between gap-3 border-b border-orange-100 pb-2">
+                <dt className="font-semibold text-slate-500 lang-devanagari">{t.extractDistrict}</dt>
+                <dd className="text-right font-bold text-slate-900 lang-devanagari">{record.district}</dd>
+              </div>
+              <div className="flex justify-between gap-3 border-b border-orange-100 pb-2">
+                <dt className="font-semibold text-slate-500 lang-devanagari">{t.extractTaluka}</dt>
+                <dd className="text-right font-bold text-slate-900 lang-devanagari">{record.taluka}</dd>
+              </div>
+              <div className="flex justify-between gap-3 border-b border-orange-100 pb-2">
+                <dt className="font-semibold text-slate-500 lang-devanagari">{t.extractVillage}</dt>
+                <dd className="text-right font-bold text-slate-900 lang-devanagari">{record.village}</dd>
+              </div>
+              <div className="flex justify-between gap-3 border-b border-orange-100 pb-2">
+                <dt className="font-semibold text-slate-500 lang-devanagari">{t.extractSurveyNo}</dt>
+                <dd className="text-right font-mono font-bold text-slate-900">{record.surveyNumber}</dd>
+              </div>
+              <div className="flex justify-between gap-3 border-b border-orange-100 pb-2">
+                <dt className="font-semibold text-slate-500 lang-devanagari">{t.extractArea}</dt>
+                <dd className="text-right font-bold text-slate-900">{record.area}</dd>
+              </div>
+              <div className="flex justify-between gap-3 border-b border-orange-100 pb-2">
+                <dt className="font-semibold text-slate-500 lang-devanagari">{t.extractCrop}</dt>
+                <dd className="text-right font-bold text-slate-900 lang-devanagari">{record.crop}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="font-semibold text-slate-500 lang-devanagari">{t.extractRights}</dt>
+                <dd className="text-right text-slate-500 lang-devanagari">{t.extractRightsValue}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={() => setStep(1)}
+              className="flex flex-1 items-center justify-center gap-2 rounded-full border border-slate-200 px-5 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50 lang-devanagari"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              {t.backButton}
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 px-5 py-2.5 text-sm font-bold text-white lang-devanagari"
+            >
+              <RotateCcw className="h-4 w-4" />
+              {t.newSearchButton}
+            </button>
+          </div>
+        </div>
+      )}
     </FullscreenModal>
   );
 }
 
 /* ============================================================================
- * E-FERFAR MODAL — informational only
+ * E-FERFAR MODAL — informational
  * ==========================================================================*/
 
 function FerfarModal({ t, onClose }) {
@@ -897,28 +1418,17 @@ function FerfarModal({ t, onClose }) {
 }
 
 /* ============================================================================
- * BHU-NAKSHA MODAL — info + functional survey search
+ * BHU-NAKSHA MODAL
  * ==========================================================================*/
 
 function BhuNakshaModal({ t, onClose }) {
   const [surveyNumber, setSurveyNumber] = useState("");
   const [status, setStatus] = useState("idle");
-  const [record, setRecord] = useState(null);
-  const [errorMessage, setErrorMessage] = useState("");
 
-  async function handleSearch(e) {
+  function handleSearch(e) {
     e.preventDefault();
     if (!surveyNumber.trim()) return;
-    setStatus("loading");
-    setErrorMessage("");
-    try {
-      const result = await queryLandRecord(surveyNumber.trim());
-      setRecord(result);
-      setStatus("done");
-    } catch (err) {
-      setErrorMessage(err?.message ?? "नोंद सापडली नाही.");
-      setStatus("error");
-    }
+    setStatus("done");
   }
 
   return (
@@ -936,146 +1446,326 @@ function BhuNakshaModal({ t, onClose }) {
           />
           <button
             type="submit"
-            disabled={status === "loading"}
-            className="flex min-h-[48px] items-center gap-2 rounded-full bg-gradient-to-r from-indigo-400 to-blue-500 px-5 text-sm font-bold text-white disabled:opacity-50 lang-devanagari"
+            className="flex min-h-[48px] items-center gap-2 rounded-full bg-gradient-to-r from-indigo-400 to-blue-500 px-5 text-sm font-bold text-white lang-devanagari"
           >
-            {status === "loading" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+            <Search className="h-4 w-4" />
             {t.searchButton}
           </button>
         </form>
-        {status === "done" && record && (
-          <pre className="mt-5 max-h-56 overflow-auto whitespace-pre-wrap rounded-2xl border border-slate-200 bg-slate-50 p-4 font-mono text-sm text-slate-700">
-            {JSON.stringify(record, null, 2)}
-          </pre>
+        {status === "done" && (
+          <div className="mt-5 flex aspect-video items-center justify-center rounded-2xl border-2 border-dashed border-indigo-200 bg-indigo-50">
+            <MapPinned className="h-10 w-10 text-indigo-400" />
+          </div>
         )}
-        {status === "error" && <p className="mt-4 text-sm font-medium text-orange-600">{errorMessage}</p>}
       </div>
     </FullscreenModal>
   );
 }
 
 /* ============================================================================
- * OCR MODAL — info + functional scanner
+ * OCR MODAL — drag-drop + simulated 2s scan + key-value result table
  * ==========================================================================*/
+
+const MOCK_OCR_RESULTS = [
+  { owner: "श्री. रामचंद्र पाटील", survey: "142/3A", area: "1.20 हे. / 15 आर", mutation: "फे-2841" },
+  { owner: "श्रीमती सुनीता जाधव", survey: "88/2", area: "0.75 हे. / 08 आर", mutation: "फे-1926" },
+  { owner: "श्री. विठ्ठल शिंदे", survey: "210/1B", area: "2.10 हे. / 40 आर", mutation: "फे-3357" },
+];
 
 function OcrModal({ t, onClose }) {
   const [isDragging, setIsDragging] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
   const [status, setStatus] = useState("idle");
-  const [resultText, setResultText] = useState("");
-  const [errorMessage, setErrorMessage] = useState("");
+  const [progress, setProgress] = useState(0);
+  const [result, setResult] = useState(null);
   const fileInputRef = useRef(null);
+  const intervalRef = useRef(null);
 
-  async function handleFile(file) {
+  function handleFile(file) {
     if (!file) return;
     setSelectedFile(file);
-    setStatus("uploading");
-    setErrorMessage("");
-    try {
-      const result = await uploadDocumentForOcr(file);
-      setResultText(result?.full_text ?? JSON.stringify(result, null, 2));
-      setStatus("done");
-    } catch (err) {
-      setErrorMessage(err?.message ?? "Upload failed. Please try again.");
-      setStatus("error");
-    }
+    setStatus("scanning");
+    setProgress(0);
+
+    const seed = file.name.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+    const mockResult = MOCK_OCR_RESULTS[seed % MOCK_OCR_RESULTS.length];
+
+    const stepMs = 100;
+    const totalSteps = 2000 / stepMs;
+    let currentStep = 0;
+    intervalRef.current = setInterval(() => {
+      currentStep += 1;
+      setProgress(Math.min(100, Math.round((currentStep / totalSteps) * 100)));
+      if (currentStep >= totalSteps) {
+        clearInterval(intervalRef.current);
+        setResult(mockResult);
+        setStatus("done");
+      }
+    }, stepMs);
   }
 
+  useEffect(() => () => clearInterval(intervalRef.current), []);
+
   function resetFlow() {
+    clearInterval(intervalRef.current);
     setSelectedFile(null);
     setStatus("idle");
-    setResultText("");
-    setErrorMessage("");
+    setProgress(0);
+    setResult(null);
   }
 
   return (
     <FullscreenModal title={t.ocrModalTitle} closeLabel={t.close} accent="from-violet-400 to-purple-500" onClose={onClose}>
-      <InfoBulletList points={t.m4Points} />
+      <p className="mb-5 text-sm leading-relaxed text-slate-600 lang-devanagari">{t.ocrIntro}</p>
 
-      <div className="mt-6 border-t border-slate-100 pt-6">
-        {status === "idle" && (
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setIsDragging(false);
-              handleFile(e.dataTransfer.files?.[0]);
-            }}
-            className={`flex min-h-[200px] flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${
-              isDragging ? "border-violet-400 bg-violet-50" : "border-slate-200 bg-slate-50"
-            }`}
+      {status === "idle" && (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            handleFile(e.dataTransfer.files?.[0]);
+          }}
+          className={`flex min-h-[220px] flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${
+            isDragging ? "border-violet-400 bg-violet-50" : "border-slate-200 bg-slate-50"
+          }`}
+        >
+          <UploadCloud className="h-10 w-10 text-slate-400" />
+          <p className="mt-4 font-semibold text-slate-800 lang-devanagari">{t.ocrDropText}</p>
+          <p className="mt-1 text-sm text-slate-500 lang-devanagari">{t.ocrDropSubtext}</p>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="mt-5 rounded-full bg-gradient-to-r from-violet-500 to-purple-500 px-5 py-2.5 text-sm font-bold text-white shadow-sm lang-devanagari"
           >
-            <UploadCloud className="h-10 w-10 text-slate-400" />
-            <p className="mt-4 font-semibold text-slate-800 lang-devanagari">{t.ocrDropText}</p>
-            <p className="mt-1 text-sm text-slate-500 lang-devanagari">{t.ocrDropSubtext}</p>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="mt-5 rounded-full bg-gradient-to-r from-violet-500 to-purple-500 px-5 py-2.5 text-sm font-bold text-white shadow-sm lang-devanagari"
-            >
-              {t.ocrBrowse}
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,.png,.jpg,.jpeg"
-              className="hidden"
-              onChange={(e) => handleFile(e.target.files?.[0])}
+            {t.ocrBrowse}
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg"
+            className="hidden"
+            onChange={(e) => handleFile(e.target.files?.[0])}
+          />
+        </div>
+      )}
+
+      {status === "scanning" && (
+        <div className="flex min-h-[220px] flex-col items-center justify-center gap-4 text-center">
+          <Loader2 className="h-9 w-9 animate-spin text-violet-500" />
+          <p className="font-semibold text-slate-800 lang-devanagari">{t.ocrScanning}</p>
+          <p className="max-w-xs truncate text-sm text-slate-500">{selectedFile?.name}</p>
+          <div className="h-2.5 w-full max-w-xs overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-violet-500 to-purple-500 transition-all"
+              style={{ width: `${progress}%` }}
+              role="progressbar"
+              aria-valuenow={progress}
+              aria-valuemin={0}
+              aria-valuemax={100}
             />
           </div>
-        )}
+          <span className="font-mono text-sm font-semibold text-slate-600">{progress}%</span>
+        </div>
+      )}
 
-        {status === "uploading" && (
-          <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-violet-500" />
-            <p className="font-semibold text-slate-800 lang-devanagari">{t.ocrUploading}</p>
-            <p className="max-w-xs truncate text-sm text-slate-500">{selectedFile?.name}</p>
+      {status === "done" && result && (
+        <div className="flex flex-col gap-4">
+          <h3 className="font-display font-bold text-slate-900 lang-devanagari">{t.ocrResultTitle}</h3>
+          <div className="overflow-hidden rounded-2xl border border-slate-200">
+            <table className="w-full text-sm">
+              <tbody>
+                <tr className="border-b border-slate-100 bg-slate-50">
+                  <td className="px-4 py-3 font-semibold text-slate-500 lang-devanagari">{t.ocrFieldOwner}</td>
+                  <td className="px-4 py-3 text-right font-bold text-slate-900 lang-devanagari">{result.owner}</td>
+                </tr>
+                <tr className="border-b border-slate-100">
+                  <td className="px-4 py-3 font-semibold text-slate-500 lang-devanagari">{t.ocrFieldSurvey}</td>
+                  <td className="px-4 py-3 text-right font-mono font-bold text-slate-900">{result.survey}</td>
+                </tr>
+                <tr className="border-b border-slate-100 bg-slate-50">
+                  <td className="px-4 py-3 font-semibold text-slate-500 lang-devanagari">{t.ocrFieldArea}</td>
+                  <td className="px-4 py-3 text-right font-bold text-slate-900">{result.area}</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-3 font-semibold text-slate-500 lang-devanagari">{t.ocrFieldMutation}</td>
+                  <td className="px-4 py-3 text-right font-mono font-bold text-slate-900">{result.mutation}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-        )}
-
-        {status === "done" && (
-          <div className="flex flex-col gap-3">
-            <h3 className="font-display font-bold text-slate-900 lang-devanagari">{t.ocrResultTitle}</h3>
-            <pre className="max-h-56 overflow-auto whitespace-pre-wrap rounded-2xl border border-slate-200 bg-slate-50 p-4 font-mono text-sm text-slate-700">
-              {resultText}
-            </pre>
-            <button
-              type="button"
-              onClick={resetFlow}
-              className="mt-1 inline-flex items-center gap-2 self-start rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 lang-devanagari"
-            >
-              <RotateCcw className="h-4 w-4" />
-              {t.ocrRetry}
-            </button>
-          </div>
-        )}
-
-        {status === "error" && (
-          <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 text-center">
-            <p className="text-sm font-medium text-orange-600">{errorMessage}</p>
-            <button
-              type="button"
-              onClick={resetFlow}
-              className="rounded-full bg-gradient-to-r from-violet-500 to-purple-500 px-5 py-2.5 text-sm font-bold text-white lang-devanagari"
-            >
-              {t.ocrRetry}
-            </button>
-          </div>
-        )}
-      </div>
+          <button
+            type="button"
+            onClick={resetFlow}
+            className="inline-flex items-center gap-2 self-start rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 lang-devanagari"
+          >
+            <RotateCcw className="h-4 w-4" />
+            {t.ocrRetry}
+          </button>
+        </div>
+      )}
     </FullscreenModal>
   );
 }
 
 /* ============================================================================
- * CHAT MODAL
+ * SCHEME ELIGIBILITY QUIZ MODAL
  * ==========================================================================*/
 
-function ChatModal({ t, languageCode, initialMessage, onClose }) {
+function RadioRow({ label, options, value, onChange }) {
+  return (
+    <div>
+      <p className="text-sm font-bold text-slate-700 lang-devanagari">{label}</p>
+      <div className="mt-2 flex gap-3">
+        {options.map((opt) => (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onChange(opt.value)}
+            className={`flex-1 rounded-2xl border-2 px-4 py-3 text-sm font-semibold transition-colors lang-devanagari ${
+              value === opt.value
+                ? "border-emerald-500 bg-emerald-50 text-emerald-700"
+                : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+            }`}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function EligibilityBadge({ label, eligible, eligibleLabel, notEligibleLabel }) {
+  return (
+    <div
+      className={`flex items-center justify-between rounded-2xl border-2 p-4 ${
+        eligible ? "border-emerald-200 bg-emerald-50" : "border-slate-200 bg-slate-50"
+      }`}
+    >
+      <span className="text-sm font-bold text-slate-800 lang-devanagari">{label}</span>
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+          eligible ? "bg-emerald-600 text-white" : "bg-slate-300 text-slate-700"
+        }`}
+      >
+        {eligible ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
+        {eligible ? eligibleLabel : notEligibleLabel}
+      </span>
+    </div>
+  );
+}
+
+function SchemeQuizModal({ t, onClose }) {
+  const [landHolding, setLandHolding] = useState("");
+  const [waterSource, setWaterSource] = useState("");
+  const [pmKisan, setPmKisan] = useState("");
+  const [showResults, setShowResults] = useState(false);
+
+  const allAnswered = landHolding && waterSource && pmKisan;
+
+  const eligibility = {
+    namoShetkari: pmKisan === "yes",
+    cropInsurance: true,
+    solarPump: waterSource === "yes",
+  };
+
+  function handleCheck() {
+    if (allAnswered) setShowResults(true);
+  }
+
+  function handleRetry() {
+    setLandHolding("");
+    setWaterSource("");
+    setPmKisan("");
+    setShowResults(false);
+  }
+
+  return (
+    <FullscreenModal title={t.quizModalTitle} closeLabel={t.close} accent="from-emerald-400 to-green-500" onClose={onClose}>
+      {!showResults ? (
+        <div className="space-y-6">
+          <RadioRow
+            label={t.quizQ1}
+            value={landHolding}
+            onChange={setLandHolding}
+            options={[
+              { value: "small", label: t.quizQ1OptA },
+              { value: "large", label: t.quizQ1OptB },
+            ]}
+          />
+          <RadioRow
+            label={t.quizQ2}
+            value={waterSource}
+            onChange={setWaterSource}
+            options={[
+              { value: "yes", label: t.quizOptYes },
+              { value: "no", label: t.quizOptNo },
+            ]}
+          />
+          <RadioRow
+            label={t.quizQ3}
+            value={pmKisan}
+            onChange={setPmKisan}
+            options={[
+              { value: "yes", label: t.quizOptYes },
+              { value: "no", label: t.quizOptNo },
+            ]}
+          />
+          <button
+            type="button"
+            onClick={handleCheck}
+            disabled={!allAnswered}
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-emerald-500 to-green-500 px-5 py-3 text-sm font-bold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-40 lang-devanagari"
+          >
+            <ClipboardCheck className="h-4 w-4" />
+            {t.quizCheckButton}
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <h3 className="font-display text-lg font-bold text-slate-900 lang-devanagari">{t.quizResultTitle}</h3>
+          <EligibilityBadge
+            label={t.scheme1Title}
+            eligible={eligibility.namoShetkari}
+            eligibleLabel={t.eligible}
+            notEligibleLabel={t.notEligible}
+          />
+          <EligibilityBadge
+            label={t.scheme3Title}
+            eligible={eligibility.cropInsurance}
+            eligibleLabel={t.eligible}
+            notEligibleLabel={t.notEligible}
+          />
+          <EligibilityBadge
+            label={t.scheme4Title}
+            eligible={eligibility.solarPump}
+            eligibleLabel={t.eligible}
+            notEligibleLabel={t.notEligible}
+          />
+          <button
+            type="button"
+            onClick={handleRetry}
+            className="mt-2 inline-flex items-center gap-2 rounded-full border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 lang-devanagari"
+          >
+            <RotateCcw className="h-4 w-4" />
+            {t.quizRetry}
+          </button>
+        </div>
+      )}
+    </FullscreenModal>
+  );
+}
+
+/* ============================================================================
+ * CHAT MODAL — with live Web Speech API mic
+ * ==========================================================================*/
+
+function ChatModal({ t, lang, initialMessage, onClose }) {
   const [messages, setMessages] = useState([{ role: "assistant", text: t.chatSubtitle }]);
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -1094,7 +1784,7 @@ function ChatModal({ t, languageCode, initialMessage, onClose }) {
     setInput("");
     setIsSending(true);
     try {
-      const response = await sendChatMessage(trimmed, languageCode);
+      const response = await sendChatMessage(trimmed, lang);
       const answerText = response?.answer ?? response?.message ?? JSON.stringify(response);
       setMessages((prev) => [...prev, { role: "assistant", text: answerText }]);
     } catch {
@@ -1105,25 +1795,21 @@ function ChatModal({ t, languageCode, initialMessage, onClose }) {
   }
 
   useEffect(() => {
-    if (initialMessage && initialMessage !== "__voice__" && !initialSentRef.current) {
+    if (initialMessage && !initialSentRef.current) {
       initialSentRef.current = true;
       handleSend(initialMessage);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialMessage]);
 
-  function toggleMic() {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition || isListening) {
-      setIsListening(false);
-      return;
-    }
-    const recognition = new SpeechRecognition();
-    recognition.lang = languageCode === "en" ? "en-IN" : languageCode === "mr" ? "mr-IN" : "hi-IN";
-    recognition.onresult = (e) => setInput(e.results[0]?.[0]?.transcript ?? "");
-    recognition.onend = () => setIsListening(false);
-    recognition.start();
-    setIsListening(true);
+  function handleMicClick() {
+    if (isListening) return;
+    const started = startSpeechRecognition(
+      lang,
+      (transcript) => setInput(transcript),
+      () => setIsListening(false)
+    );
+    if (started) setIsListening(true);
   }
 
   return (
@@ -1182,7 +1868,8 @@ function ChatModal({ t, languageCode, initialMessage, onClose }) {
           >
             <button
               type="button"
-              onClick={toggleMic}
+              onClick={handleMicClick}
+              aria-pressed={isListening}
               className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
                 isListening ? "bg-orange-500 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
@@ -1193,7 +1880,7 @@ function ChatModal({ t, languageCode, initialMessage, onClose }) {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={t.chatPlaceholder}
+              placeholder={isListening ? t.listening : t.chatPlaceholder}
               className="min-h-[44px] flex-1 rounded-full border border-slate-200 bg-white px-4 text-sm text-slate-900 placeholder:text-slate-400 lang-devanagari"
             />
             <button
@@ -1266,9 +1953,9 @@ function Footer({ t }) {
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <Languages className="h-8 w-8 text-sky-600" />
+            <Cpu className="h-8 w-8 text-sky-600" />
             <div>
-              <p className="font-display text-2xl font-extrabold text-slate-900">3</p>
+              <p className="font-display text-2xl font-extrabold text-slate-900">2</p>
               <p className="text-sm text-slate-600 lang-devanagari">{t.statLanguages}</p>
             </div>
           </div>
@@ -1288,11 +1975,11 @@ function Footer({ t }) {
  * ==========================================================================*/
 
 export default function App() {
-  const [activeLanguage, setActiveLanguage] = useState("mr");
-  const [activeOverlay, setActiveOverlay] = useState(null); // "712" | "ferfar" | "map" | "ocr" | "chat" | null
+  const [lang, setLang] = useState("mr");
+  const [activeOverlay, setActiveOverlay] = useState(null);
   const [chatInitialMessage, setChatInitialMessage] = useState("");
 
-  const t = translations[activeLanguage];
+  const t = translations[lang];
 
   function handleHeroSearch(query) {
     setChatInitialMessage(query);
@@ -1306,9 +1993,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-white">
-      <Header t={t} activeLanguage={activeLanguage} onLanguageChange={setActiveLanguage} onHelpClick={openChat} />
+      <Header t={t} lang={lang} onLanguageChange={setLang} onHelpClick={openChat} />
 
-      <Hero t={t} onSearchSubmit={handleHeroSearch} />
+      <Hero t={t} lang={lang} onSearchSubmit={handleHeroSearch} />
 
       <CoreServicesGrid
         t={t}
@@ -1318,23 +2005,19 @@ export default function App() {
         onOpenOcr={() => setActiveOverlay("ocr")}
       />
 
-      <SchemesSection t={t} />
+      <SchemesSection t={t} onOpenQuiz={() => setActiveOverlay("quiz")} />
       <HowToGuideSection t={t} />
       <Footer t={t} />
 
       <FloatingChatButton onClick={openChat} />
 
-      {activeOverlay === "712" && <Extract712Modal t={t} onClose={() => setActiveOverlay(null)} />}
+      {activeOverlay === "712" && <Extract712Modal t={t} lang={lang} onClose={() => setActiveOverlay(null)} />}
       {activeOverlay === "ferfar" && <FerfarModal t={t} onClose={() => setActiveOverlay(null)} />}
       {activeOverlay === "map" && <BhuNakshaModal t={t} onClose={() => setActiveOverlay(null)} />}
       {activeOverlay === "ocr" && <OcrModal t={t} onClose={() => setActiveOverlay(null)} />}
+      {activeOverlay === "quiz" && <SchemeQuizModal t={t} onClose={() => setActiveOverlay(null)} />}
       {activeOverlay === "chat" && (
-        <ChatModal
-          t={t}
-          languageCode={activeLanguage}
-          initialMessage={chatInitialMessage}
-          onClose={() => setActiveOverlay(null)}
-        />
+        <ChatModal t={t} lang={lang} initialMessage={chatInitialMessage} onClose={() => setActiveOverlay(null)} />
       )}
     </div>
   );

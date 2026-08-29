@@ -1,12 +1,9 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from typing import Optional
 import requests
 
 app = FastAPI()
 
-# 1. CORS Allow - सर्व डोमेन्स आणि पोर्ट्ससाठी परवानगी
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -15,47 +12,49 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-class ChatPayload(BaseModel):
-    prompt: Optional[str] = None
-    message: Optional[str] = None
-    query: Optional[str] = None
-
-# Health Check Root
 @app.get("/")
 @app.get("/api/health")
-async def root():
-    return {"status": "online", "message": "BHUMIGRID API Active"}
+def health_check():
+    return {"status": "online", "message": "BHUMIGRID Active"}
 
-# Chat Endpoint (/api/chat आणि /api/chat/query दोन्ही हाताळण्यासाठी)
-@app.post("/api/chat")
-@app.post("/api/chat/query")
-async def chat_endpoint(payload: ChatPayload):
-    user_query = payload.prompt or payload.message or payload.query or ""
+@app.api_route("/api/chat", methods=["GET", "POST"])
+@app.api_route("/api/chat/", methods=["GET", "POST"])
+@app.api_route("/api/chat/query", methods=["GET", "POST"])
+async def chat_handler(request: Request):
+    user_query = ""
     
+    try:
+        if request.method == "POST":
+            data = await request.json()
+            user_query = data.get("prompt") or data.get("message") or data.get("query") or ""
+    except Exception:
+        pass
+
     if not user_query:
-        return {"reply": "कृपया तुमचा प्रश्न लिहा.", "response": "कृपया तुमचा प्रश्न लिहा."}
+        user_query = request.query_params.get("prompt") or request.query_params.get("query") or ""
+
+    if not user_query:
+        return {"reply": "कृपया प्रश्न विचारा.", "response": "कृपया प्रश्न विचारा."}
 
     try:
+        print(f"Processing query: {user_query}")
         ollama_res = requests.post(
             "http://127.0.0.1:11434/api/generate",
             json={
                 "model": "qwen2.5:7b-instruct",
-                "system": "तुम्ही 'भूमी ग्रिड AI' चे अधिकृत सहाय्यक आहात. महाराष्ट्रातील ७/१२, ८-अ, ई-फेरफार आणि शासकीय योजनांबद्दल थोडक्यात सोप्या मराठीत अचूक उत्तरे द्या.",
+                "system": "तुम्ही भूमी ग्रिड AI चे सहाय्यक आहात. २ ओळींत सोप्या मराठीत उत्तर द्या.",
                 "prompt": user_query,
                 "stream": False
             },
-            timeout=45
+            timeout=120  # उशिरा उत्तर आले तरी कॅन्सल होणार नाही
         )
-        
+
         if ollama_res.status_code == 200:
-            answer = ollama_res.json().get("response", "प्रतिसाद मिळाला नाही.")
-            return {"reply": answer, "response": answer}
+            ans = ollama_res.json().get("response", "उत्तर मिळाले नाही.")
+            return {"reply": ans, "response": ans}
         else:
-            return {"reply": "AI सर्व्हर प्रतिसाद देत नाही.", "response": "AI सर्व्हर प्रतिसाद देत नाही."}
+            return {"reply": "AI सर्व्हर व्यस्त आहे.", "response": "AI सर्व्हर व्यस्त आहे."}
 
     except Exception as e:
         print(f"Ollama Error: {e}")
-        return {
-            "reply": "Ollama AI शी संपर्क होऊ शकला नाही. टर्मिनलवर Ollama चालू आहे का तपासा.",
-            "response": "Ollama AI शी संपर्क होऊ शकला नाही. टर्मिनलवर Ollama चालू आहे का तपासा."
-        }
+        return {"reply": "उत्तर मिळण्यास वेळ लागत आहे, पुन्हा प्रयत्न करा.", "response": "Error"}

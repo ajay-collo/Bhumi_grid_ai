@@ -38,23 +38,38 @@ async def chat_handler(request: Request):
 
     try:
         print(f"Processing query: {user_query}")
+        
+        # Ollama local API call
         ollama_res = requests.post(
             "http://127.0.0.1:11434/api/generate",
             json={
-                "model": "qwen2.5:7b-instruct",
-                "system": "तुम्ही भूमी ग्रिड AI चे सहाय्यक आहात. २ ओळींत सोप्या मराठीत उत्तर द्या.",
+                "model": "qwen2.5:3b",
+                "system": "तुम्ही 'भूमी ग्रिड AI' चे अधिकृत सहाय्यक आहात. महाराष्ट्रातील ७/१२, ८-अ, ई-फेरफार आणि शासकीय योजनांबद्दल थोडक्यात सोप्या मराठीत अचूक उत्तरे द्या.",
                 "prompt": user_query,
-                "stream": False
+                "stream": False,
+                "options": {
+                    "num_predict": 150,  # fast processing साठी token limit
+                    "num_ctx": 1024
+                }
             },
-            timeout=120  # उशिरा उत्तर आले तरी कॅन्सल होणार नाही
+            timeout=60
         )
+
+        print(f"Ollama Status Code: {ollama_res.status_code}")
 
         if ollama_res.status_code == 200:
             ans = ollama_res.json().get("response", "उत्तर मिळाले नाही.")
             return {"reply": ans, "response": ans}
         else:
-            return {"reply": "AI सर्व्हर व्यस्त आहे.", "response": "AI सर्व्हर व्यस्त आहे."}
+            print(f"Ollama Error Response: {ollama_res.text}")
+            return {
+                "reply": "AI सर्व्हर व्यस्त आहे. थोड्या वेळाने पुन्हा प्रयत्न करा.", 
+                "response": f"Ollama Error ({ollama_res.status_code}): {ollama_res.text}"
+            }
 
     except Exception as e:
-        print(f"Ollama Error: {e}")
-        return {"reply": "उत्तर मिळण्यास वेळ लागत आहे, पुन्हा प्रयत्न करा.", "response": "Error"}
+        print(f"Ollama Exception: {e}")
+        return {
+            "reply": "Ollama AI शी संपर्क होऊ शकला नाही. टर्मिनलवर 'ollama serve' चालू आहे का तपासा.", 
+            "response": str(e)
+        }

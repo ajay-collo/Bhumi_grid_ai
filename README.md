@@ -16,29 +16,29 @@ Why BHUMIGRID?
 
   System Architecture:
 
-  ┌─────────────────────────────────────────────────────────────┐
-│                 LOCAL HOST MACHINE (KIOSK)                  │
-│                                                             │
-│  ┌───────────────────────────────────────────────────────┐  │
-│  │ 1. Frontend (React + Vite)                            │  │
-│  │    • Kiosk UI Interface                               │  │
-│  │    • Static Local Assets (No External CDNs)           │  │
-│  └───────────────────────────┬───────────────────────────┘  │
-│                              │ HTTP POST (127.0.0.1:8001)   │
-│  ┌───────────────────────────▼───────────────────────────┐  │
-│  │ 2. Backend Gateway (FastAPI)                          │  │
-│  │    • Multi-method API Routing                         │  │
-│  │    • Request Validation & CORS Policy                 │  │
-│  └───────────────────────────┬───────────────────────────┘  │
-│                              │ REST API (127.0.0.1:11434)   │
-│  ┌───────────────────────────▼───────────────────────────┐  │
-│  │ 3. Local Inference Engine (Ollama)                    │  │
-│  │    • Model: qwen2.5:7b-instruct (Local Storage)        │  │
-│  │    • Air-Gapped Response Generation                   │  │
-│  └───────────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────┘
-
-Tech Stack
+```text
++-------------------------------------------------------------+
+|                 LOCAL HOST MACHINE (KIOSK)                  |
+|                                                             |
+|  +-------------------------------------------------------+  |
+|  | 1. Frontend (React + Vite)                            |  |
+|  |    - Kiosk UI Interface                               |  |
+|  |    - Static Local Assets (No External CDNs)           |  |
+|  +---------------------------+---------------------------+  |
+|                              | HTTP POST (127.0.0.1:8001)   |
+|  +---------------------------v---------------------------+  |
+|  | 2. Backend Gateway (FastAPI)                          |  |
+|  |    - Multi-method API Routing                         |  |
+|  |    - Request Validation & CORS Policy                 |  |
+|  +---------------------------+---------------------------+  |
+|                              | REST API (127.0.0.1:11434)   |
+|  +---------------------------v---------------------------+  |
+|  | 3. Local Inference Engine (Ollama)                    |  |
+|  |    - Model: qwen2.5:7b-instruct (Local Storage)        |  |
+|  |    - Air-Gapped Response Generation                   |  |
+|  +-------------------------------------------------------+  |
++-------------------------------------------------------------+
+```
 
     Frontend: React.js, Vite, CSS3
 

@@ -31,6 +31,8 @@ import {
   BadgeCheck,
   ClipboardCheck,
   ChevronDown,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 
 /* ============================================================================
@@ -503,9 +505,10 @@ const translations = {
     chatSubtitle: "अधिकृत नोंदींवर आधारित उत्तरे",
     chatPlaceholder: "येथे तुमचा प्रश्न लिहा…",
     chatQuickPrompts: [
-      "सात-बारा उतारा म्हणजे काय?",
-      "फेरफारसाठी कोणती कागदपत्रे लागतात?",
-      "पीक विमा योजनेसाठी अर्ज कसा करावा?",
+      "📜 ७/१२ उतारा कसा पाहावा?",
+      "📑 ८-अ उतारा म्हणजे काय?",
+      "🔄 ई-फेरफार प्रक्रिया कशी होते?",
+      "🌾 नमो शेतकरी योजना माहिती",
     ],
     schemesTitle: "शेतकरी कल्याण योजना",
     schemesSubtitle: "महाराष्ट्र व केंद्र शासनाच्या प्रमुख शेतकरी योजना",
@@ -639,9 +642,10 @@ const translations = {
     chatSubtitle: "Answers grounded in official records",
     chatPlaceholder: "Type your question here…",
     chatQuickPrompts: [
-      "What is a 7/12 extract?",
-      "What documents are needed for mutation (Ferfar)?",
-      "How do I apply for crop insurance?",
+      "📜 ७/१२ उतारा कसा पाहावा?",
+      "📑 ८-अ उतारा म्हणजे काय?",
+      "🔄 ई-फेरफार प्रक्रिया कशी होते?",
+      "🌾 नमो शेतकरी योजना माहिती",
     ],
     schemesTitle: "Farmer Welfare Schemes",
     schemesSubtitle: "Key farmer schemes from the Maharashtra and Central Governments",
@@ -740,6 +744,34 @@ function startSpeechRecognition(langCode, onResult, onEnd) {
   recognition.onend = () => onEnd();
   recognition.start();
   return true;
+}
+
+/**
+ * Speaks the given text aloud using the browser's native SpeechSynthesis
+ * API (100% offline — no cloud TTS service involved). Marathi is spoken
+ * with the `mr-IN` voice where the OS/browser provides one; falls back to
+ * the browser's default voice selection otherwise.
+ *
+ * @param {string} text - The text to speak.
+ * @param {string} langCode - "mr" or "en"; mapped to a BCP-47 tag.
+ * @param {() => void} onEnd - Called when speech finishes or is cancelled.
+ * @returns {boolean} true if speech synthesis was started.
+ */
+function speakText(text, langCode, onEnd) {
+  if (!window.speechSynthesis) return false;
+  window.speechSynthesis.cancel(); // stop any speech already in progress
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = langCode === "en" ? "en-IN" : "mr-IN";
+  utterance.rate = 0.95;
+  utterance.onend = onEnd;
+  utterance.onerror = onEnd;
+  window.speechSynthesis.speak(utterance);
+  return true;
+}
+
+/** Immediately stops any in-progress speech synthesis. */
+function stopSpeaking() {
+  window.speechSynthesis?.cancel();
 }
 
 /* ============================================================================
@@ -863,7 +895,10 @@ function Hero({ t, lang, onSearchSubmit }) {
     if (isListening) return;
     const started = startSpeechRecognition(
       lang,
-      (transcript) => setQuery(transcript),
+      (transcript) => {
+        setQuery(transcript);
+        onSearchSubmit(transcript);
+      },
       () => setIsListening(false)
     );
     if (started) setIsListening(true);
@@ -903,12 +938,13 @@ function Hero({ t, lang, onSearchSubmit }) {
             type="button"
             onClick={handleMicClick}
             aria-pressed={isListening}
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors ${
-              isListening ? "bg-orange-500 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors ${
+              isListening ? "bg-red-500 text-white animate-micPulse" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
             aria-label="Voice input"
           >
-            <Mic className="h-5 w-5" />
+            {isListening && <span className="absolute h-11 w-11 animate-pulseRing rounded-full bg-red-400" />}
+            <Mic className="relative h-5 w-5" />
           </button>
           <button
             type="submit"
@@ -1770,12 +1806,17 @@ function ChatModal({ t, lang, initialMessage, onClose }) {
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [speakingIndex, setSpeakingIndex] = useState(null);
   const scrollRef = useRef(null);
   const initialSentRef = useRef(false);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
+
+  // Stop any in-progress speech when the modal unmounts, so closing the
+  // chat doesn't leave the kiosk talking to an empty room.
+  useEffect(() => () => stopSpeaking(), []);
 
   async function handleSend(text) {
     const trimmed = text.trim();
@@ -1806,10 +1847,27 @@ function ChatModal({ t, lang, initialMessage, onClose }) {
     if (isListening) return;
     const started = startSpeechRecognition(
       lang,
-      (transcript) => setInput(transcript),
+      (transcript) => {
+        // Per spec: insert the recognized text into the input box AND
+        // submit it automatically once the citizen stops talking —
+        // no separate "send" tap required for voice queries.
+        setInput(transcript);
+        handleSend(transcript);
+      },
       () => setIsListening(false)
     );
     if (started) setIsListening(true);
+  }
+
+  function handleSpeakClick(index, text) {
+    if (speakingIndex === index) {
+      // Tapping the same speaker icon again stops playback (toggle).
+      stopSpeaking();
+      setSpeakingIndex(null);
+      return;
+    }
+    const started = speakText(text, lang, () => setSpeakingIndex(null));
+    if (started) setSpeakingIndex(index);
   }
 
   return (
@@ -1825,12 +1883,29 @@ function ChatModal({ t, lang, initialMessage, onClose }) {
               >
                 {msg.role === "user" ? <User className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
               </span>
-              <div
-                className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed lang-devanagari ${
-                  msg.role === "user" ? "bg-gradient-to-r from-indigo-500 to-blue-500 text-white" : "bg-slate-100 text-slate-800"
-                }`}
-              >
-                {msg.text}
+              <div className={`flex max-w-[78%] items-end gap-1.5 ${msg.role === "user" ? "flex-row-reverse" : ""}`}>
+                <div
+                  className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed lang-devanagari ${
+                    msg.role === "user" ? "bg-gradient-to-r from-indigo-500 to-blue-500 text-white" : "bg-slate-100 text-slate-800"
+                  }`}
+                >
+                  {msg.text}
+                </div>
+                {msg.role === "assistant" && (
+                  <button
+                    type="button"
+                    onClick={() => handleSpeakClick(idx, msg.text)}
+                    aria-pressed={speakingIndex === idx}
+                    aria-label="ऐका / Listen"
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
+                      speakingIndex === idx
+                        ? "bg-orange-500 text-white animate-pulseRing"
+                        : "bg-white text-slate-400 ring-1 ring-slate-200 hover:text-indigo-600"
+                    }`}
+                  >
+                    {speakingIndex === idx ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -1853,7 +1928,8 @@ function ChatModal({ t, lang, initialMessage, onClose }) {
                 key={p}
                 type="button"
                 onClick={() => handleSend(p)}
-                className="rounded-full border border-slate-200 px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-50 lang-devanagari"
+                disabled={isSending}
+                className="min-h-[48px] rounded-2xl border-2 border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:border-indigo-300 hover:bg-indigo-50 disabled:opacity-50 lang-devanagari"
               >
                 {p}
               </button>
@@ -1870,23 +1946,29 @@ function ChatModal({ t, lang, initialMessage, onClose }) {
               type="button"
               onClick={handleMicClick}
               aria-pressed={isListening}
-              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
-                isListening ? "bg-orange-500 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              aria-label={isListening ? t.listening : "मायक्रोफोन / Microphone"}
+              className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors ${
+                isListening ? "bg-red-500 text-white animate-micPulse" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
-              <Mic className="h-5 w-5" />
+              {isListening && (
+                <span className="absolute h-12 w-12 animate-pulseRing rounded-full bg-red-400" />
+              )}
+              <Mic className="relative h-5 w-5" />
             </button>
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={isListening ? t.listening : t.chatPlaceholder}
-              className="min-h-[44px] flex-1 rounded-full border border-slate-200 bg-white px-4 text-sm text-slate-900 placeholder:text-slate-400 lang-devanagari"
+              className={`min-h-[48px] flex-1 rounded-full border px-4 text-sm text-slate-900 placeholder:text-slate-400 lang-devanagari ${
+                isListening ? "border-red-300 bg-red-50 placeholder:text-red-500" : "border-slate-200 bg-white"
+              }`}
             />
             <button
               type="submit"
               disabled={isSending || !input.trim()}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-indigo-500 to-blue-500 text-white disabled:opacity-40"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-indigo-500 to-blue-500 text-white disabled:opacity-40"
             >
               <Send className="h-4 w-4" />
             </button>

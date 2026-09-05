@@ -715,13 +715,37 @@ async function checkBackendHealth() {
 }
 
 async function sendChatMessage(message, languageCode) {
-  const response = await fetch(`${API_BASE_URL}/api/chat/query`, {
+  const response = await fetch(`${API_BASE_URL}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message, language: languageCode }),
+    // Sent with multiple common key names (prompt/message/query) so this
+    // stays compatible regardless of which field name the backend reads —
+    // our FastAPI ChatRequest model reads `message` and silently ignores
+    // the rest (Pydantic's default behavior for unrecognized fields).
+    body: JSON.stringify({ prompt: message, message, query: message, language: languageCode }),
   });
-  if (!response.ok) throw new Error(`Chat request failed (${response.status})`);
-  return response.json();
+
+  // Read the full response body as text first — the backend currently
+  // streams plain text (not JSON), so calling response.json() directly
+  // here would always throw, even on a fully successful request.
+  const rawText = await response.text();
+
+  if (!response.ok) {
+    // Surface the backend's actual error body instead of masking it with
+    // a generic message — this is what should show up in the chat bubble
+    // and the console when something really is wrong.
+    throw new Error(`[HTTP ${response.status}] ${rawText || response.statusText}`);
+  }
+
+  // Support both response shapes: a JSON object with `reply` / `response`
+  // / `answer`, OR plain streamed text (today's backend behavior). Try
+  // JSON first; fall back to treating the raw body as the answer itself.
+  try {
+    const data = JSON.parse(rawText);
+    return { answer: data.reply ?? data.response ?? data.answer ?? rawText };
+  } catch {
+    return { answer: rawText };
+  }
 }
 
 /* ============================================================================
@@ -1828,8 +1852,15 @@ function ChatModal({ t, lang, initialMessage, onClose }) {
       const response = await sendChatMessage(trimmed, lang);
       const answerText = response?.answer ?? response?.message ?? JSON.stringify(response);
       setMessages((prev) => [...prev, { role: "assistant", text: answerText }]);
-    } catch {
-      setMessages((prev) => [...prev, { role: "assistant", text: "सेवा उपलब्ध नाही. कृपया पुन्हा प्रयत्न करा." }]);
+    } catch (err) {
+      // Detailed console logging so the exact network/CORS/HTTP failure is
+      // visible in DevTools (F12 → Console), not just a vague chat bubble.
+      console.error("BHUMIGRID chat API error — request to /api/chat failed:", err);
+      const detail = err instanceof Error ? err.message : String(err);
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", text: `⚠️ सेवेत त्रुटी आली (Service error): ${detail}` },
+      ]);
     } finally {
       setIsSending(false);
     }

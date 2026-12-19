@@ -9,3 +9,7 @@ vector_db_ollama/
 node_modules/
 dist/
 app/vector_db/
+
+*.bak
+*.bak2
+vector_db_ollama/

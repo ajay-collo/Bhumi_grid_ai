@@ -113,7 +113,13 @@ def get_relevant_context(query: str, top_k: int = 3) -> str:
         raise ValueError(f"top_k must be a positive integer, got {top_k}.")
 
     vector_store = get_vector_store()
-    results = vector_store.similarity_search(query.strip(), k=top_k)
+    fetch_k = max(top_k * 4, 12)
+    try:
+        results = vector_store.max_marginal_relevance_search(
+            query.strip(), k=top_k, fetch_k=fetch_k, lambda_mult=0.5
+        )
+    except Exception:
+        results = vector_store.similarity_search(query.strip(), k=top_k)
 
     if not results:
         logger.info("No relevant documents found for query: %s", query)

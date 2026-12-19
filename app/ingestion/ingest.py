@@ -13,7 +13,7 @@ from pathlib import Path
 
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
-from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_ollama import OllamaEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 # Configuration
@@ -37,21 +37,58 @@ def load_json_data(file_path: Path = JSON_FILE_PATH) -> list[Document]:
         raise FileNotFoundError(f"JSON data file not found at: '{file_path}'")
 
     logger.info("Loading JSON knowledge base from '%s'...", file_path)
-    
+
     with open(file_path, "r", encoding="utf-8") as f:
         data = json.load(f)
 
-    documents = []
+    documents: list[Document] = []
     # If json is a list of items/dicts
     if isinstance(data, list):
         for idx, item in enumerate(data):
-            content = item.get("text") or item.get("content") or str(item)
+            if isinstance(item, dict):
+                content = item.get("text") or item.get("content") or str(item)
+            else:
+                content = str(item)
             documents.append(Document(page_content=content, metadata={"source": str(file_path), "id": idx}))
     # If json is a dictionary
     elif isinstance(data, dict):
-        for key, value in data.items():
-            content = f"{key}: {value}" if isinstance(value, str) else str(value)
-            documents.append(Document(page_content=content, metadata={"source": str(file_path), "key": key}))
+        if isinstance(data.get("knowledge_vectors"), list):
+            for idx, item in enumerate(data["knowledge_vectors"]):
+                if not isinstance(item, dict):
+                    continue
+                faq_lines = "\n".join(
+                    f"Q: {qa.get('q_mr', '')}\nA: {qa.get('a_mr', '')}"
+                    for qa in item.get("faqs", [])
+                    if isinstance(qa, dict)
+                )
+                workflow_lines = "\n".join(
+                    str(step) for step in item.get("procedural_workflow", []) if step
+                )
+                parts = [
+                    item.get("title_mr", ""),
+                    item.get("title_en", ""),
+                    item.get("summary_mr", ""),
+                    item.get("detailed_explanation_mr", ""),
+                    workflow_lines,
+                    faq_lines,
+                ]
+                content = "\n\n".join(p.strip() for p in parts if isinstance(p, str) and p.strip())
+                if not content:
+                    content = str(item)
+                documents.append(
+                    Document(
+                        page_content=content,
+                        metadata={
+                            "source": str(file_path),
+                            "id": item.get("id", idx),
+                            "category": item.get("category", ""),
+                        },
+                    )
+                )
+        else:
+            for key, value in data.items():
+                content = f"{key}: {value}" if isinstance(value, str) else str(value)
+                documents.append(Document(page_content=content, metadata={"source": str(file_path), "key": key}))
 
     logger.info("Successfully loaded %d record(s) from JSON.", len(documents))
     return documents
@@ -63,7 +100,7 @@ def run_ingestion_pipeline():
     logger.info("=" * 70)
 
     documents = load_json_data()
-    
+
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=CHUNK_SIZE,
         chunk_overlap=CHUNK_OVERLAP,
@@ -73,11 +110,7 @@ def run_ingestion_pipeline():
     logger.info("Created %d chunk(s) from JSON data.", len(chunks))
 
     logger.info("Loading embedding model '%s'...", EMBEDDING_MODEL_NAME)
-    embedding_model = HuggingFaceEmbeddings(
-        model_name=EMBEDDING_MODEL_NAME,
-        model_kwargs={"device": "cpu"},
-        encode_kwargs={"normalize_embeddings": True},
-    )
+    embedding_model = OllamaEmbeddings(model="nomic-embed-text")
 
     VECTOR_DB_DIR.mkdir(parents=True, exist_ok=True)
     logger.info("Storing embeddings into ChromaDB at '%s'...", VECTOR_DB_DIR)

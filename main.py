@@ -3,6 +3,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional
+import re
 
 from langchain_chroma import Chroma
 from langchain_ollama import OllamaEmbeddings
@@ -25,7 +26,7 @@ app = FastAPI(title="BhumiGrid AI RAG Engine")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -42,7 +43,14 @@ vector_store = Chroma(
 retriever = vector_store.as_retriever(search_kwargs={"k": 3})
 
 logger.info("Initializing Ollama LLM (%s)...", OLLAMA_MODEL)
-llm = ChatOllama(model=OLLAMA_MODEL, base_url="http://127.0.0.1:11434", temperature=0.2)
+llm = ChatOllama(
+    model=OLLAMA_MODEL,
+    base_url="http://127.0.0.1:11434",
+    temperature=0.2,
+    num_predict=250,
+    repeat_penalty=1.2,
+    top_p=0.9,
+)
 
 SYSTEM_PROMPT = """तुम्ही 'भूमीग्रीड AI' (BhumiGrid AI) नावाचे महाराष्ट्र जमीन महसूल आणि भू-अभिलेखांचे अधिकृत सहाय्यक आहात.
 
@@ -93,8 +101,9 @@ async def chat(request: ChatRequest):
         raise HTTPException(status_code=400, detail="प्रश्न रिकामी असू शकत नाही.")
     
     try:
-        logger.info("User [%s] processing question: %s", request.user_id, request.question)
-        response = await rag_chain.ainvoke(request.question)
+        clean_question = re.sub(r"^[^\w\u0900-\u097F]+", "", request.question).strip() or request.question.strip()
+        logger.info("User [%s] processing question: %s", request.user_id, clean_question)
+        response = await rag_chain.ainvoke(clean_question)
         
         return {
             "status": "success",

@@ -57,3 +57,5 @@ Ensure the following tools are installed on your host system:
     Python 3.10+
 
     Ollama
+
+Farmer eligibility checks are available locally at `POST /api/farmer/check-eligibility`, with saved records retrievable at `GET /api/farmer/{farmer_id}`. Generated IDs and eligibility results are stored in the project-root `farmer_records.sqlite3` database. The preliminary checks use landholding of at most 2 hectares for PM-Kisan, PM-Kisan receipt for Namo Shetkari (assuming a Maharashtra farmer), any positive landholding for crop insurance, and an available water source for a solar pump. These are not an official government eligibility determination.

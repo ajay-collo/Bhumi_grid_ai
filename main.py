@@ -1,9 +1,16 @@
-﻿import logging
+﻿import hashlib
+import json
+import logging
+import re
+import sqlite3
+import string
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Optional
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from typing import Optional
-import re
+from pydantic import BaseModel, Field
 
 from langchain_chroma import Chroma
 from langchain_ollama import OllamaEmbeddings
@@ -16,6 +23,8 @@ VECTOR_DB_DIR = "./vector_db_ollama"
 COLLECTION_NAME = "bhumigrid_land_records"
 EMBEDDING_MODEL_NAME = "nomic-embed-text"
 OLLAMA_MODEL = "qwen2.5:3b"
+FARMER_DB_PATH = Path(__file__).resolve().parent / "farmer_records.sqlite3"
+FARMER_ID_ALPHABET = string.ascii_uppercase + string.digits
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("bhumigrid.api")
@@ -86,10 +95,211 @@ class ChatRequest(BaseModel):
     user_id: Optional[str] = "GUEST_FARMER"  # उदा. FG-892301 किंवा GUEST
     question: str
 
+
+class FarmerEligibilityRequest(BaseModel):
+    farmer_name: str = Field(min_length=1, max_length=200)
+    district: str = Field(min_length=1, max_length=100)
+    taluka: str = Field(min_length=1, max_length=100)
+    village: str = Field(min_length=1, max_length=100)
+    land_area_hectares: float = Field(gt=0, allow_inf_nan=False)
+    has_water_source: bool
+    receives_pm_kisan: bool
+    survey_no: Optional[str] = Field(default=None, max_length=100)
+
+
+def _clean_farmer_request(request: FarmerEligibilityRequest) -> dict:
+    details = request.model_dump()
+    for field in ("farmer_name", "district", "taluka", "village"):
+        details[field] = details[field].strip()
+        if not details[field]:
+            raise HTTPException(status_code=422, detail=f"{field} must not be blank")
+    if details["survey_no"] is not None:
+        details["survey_no"] = details["survey_no"].strip() or None
+    details["land_area_hectares"] = round(details["land_area_hectares"], 6)
+    return details
+
+
+def _district_code(district: str) -> str:
+    letters = re.sub(r"[^A-Za-z]", "", district).upper()
+    if len(letters) >= 3:
+        return letters[:3]
+    return hashlib.sha256(district.casefold().encode("utf-8")).hexdigest()[:3].upper()
+
+
+def _scheme_eligibility(details: dict) -> dict:
+    land_area = details["land_area_hectares"]
+    eligible_pm_kisan = land_area <= 2.0
+    eligible_namo = details["receives_pm_kisan"]
+    eligible_crop_insurance = land_area > 0
+    eligible_solar_pump = details["has_water_source"]
+
+    return {
+        "pm_kisan": {
+            "name_en": "PM-Kisan Samman Nidhi",
+            "name_mr": "पीएम-किसान सन्मान निधी",
+            "eligible": eligible_pm_kisan,
+            "reason_en": (
+                "Landholding is 2 hectares or less."
+                if eligible_pm_kisan
+                else "Landholding is greater than 2 hectares."
+            ),
+            "reason_mr": (
+                "जमीनधारणा २ हेक्टर किंवा त्यापेक्षा कमी आहे."
+                if eligible_pm_kisan
+                else "जमीनधारणा २ हेक्टरपेक्षा जास्त आहे."
+            ),
+        },
+        "namo_shetkari": {
+            "name_en": "Namo Shetkari Mahasanman Nidhi",
+            "name_mr": "नमो शेतकरी महासन्मान निधी",
+            "eligible": eligible_namo,
+            "reason_en": (
+                "You receive PM-Kisan; Maharashtra scheme eligibility is assumed."
+                if eligible_namo
+                else "Receiving PM-Kisan is required for this check."
+            ),
+            "reason_mr": (
+                "आपण पीएम-किसानचा लाभ घेत असल्याने महाराष्ट्र योजनेसाठी पात्र."
+                if eligible_namo
+                else "या तपासणीसाठी पीएम-किसानचा लाभ मिळणे आवश्यक आहे."
+            ),
+        },
+        "crop_insurance": {
+            "name_en": "₹1 Crop Insurance Scheme",
+            "name_mr": "₹१ पीक विमा योजना",
+            "eligible": eligible_crop_insurance,
+            "reason_en": (
+                "A positive landholding was provided."
+                if eligible_crop_insurance
+                else "A registered landholding is required."
+            ),
+            "reason_mr": (
+                "सकारात्मक जमीनधारणा नोंदवली आहे."
+                if eligible_crop_insurance
+                else "नोंदणीकृत जमीनधारणा आवश्यक आहे."
+            ),
+        },
+        "solar_farm_pump": {
+            "name_en": "Solar Farm Pump Scheme",
+            "name_mr": "सौर कृषी पंप योजना",
+            "eligible": eligible_solar_pump,
+            "reason_en": (
+                "A water source is available."
+                if eligible_solar_pump
+                else "A water source is required for this check."
+            ),
+            "reason_mr": (
+                "पाण्याचा स्रोत उपलब्ध आहे."
+                if eligible_solar_pump
+                else "या तपासणीसाठी पाण्याचा स्रोत आवश्यक आहे."
+            ),
+        },
+    }
+
+
+def _create_farmer_table(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS farmers (
+            farmer_id TEXT PRIMARY KEY,
+            identity_key TEXT NOT NULL UNIQUE,
+            details_json TEXT NOT NULL,
+            eligibility_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+
+
+def _save_or_get_farmer(details: dict, eligibility: dict) -> tuple[str, bool, str]:
+    identity_json = json.dumps(details, sort_keys=True, ensure_ascii=False)
+    identity_key = hashlib.sha256(identity_json.encode("utf-8")).hexdigest()
+    with sqlite3.connect(FARMER_DB_PATH, timeout=10) as connection:
+        connection.execute("PRAGMA busy_timeout = 10000")
+        _create_farmer_table(connection)
+        connection.execute("BEGIN IMMEDIATE")
+        existing = connection.execute(
+            "SELECT farmer_id, created_at FROM farmers WHERE identity_key = ?",
+            (identity_key,),
+        ).fetchone()
+        if existing:
+            return existing[0], True, existing[1]
+
+        year = date.today().year
+        for attempt in range(1000):
+            seed = f"{identity_key}:{year}:{attempt}".encode("utf-8")
+            suffix_number = int.from_bytes(hashlib.sha256(seed).digest()[:8], "big")
+            suffix = ""
+            for _ in range(6):
+                suffix = FARMER_ID_ALPHABET[suffix_number % len(FARMER_ID_ALPHABET)] + suffix
+                suffix_number //= len(FARMER_ID_ALPHABET)
+            farmer_id = f"MH-{_district_code(details['district'])}-{year}-{suffix}"
+            created_at = datetime.now(timezone.utc).isoformat()
+            try:
+                connection.execute(
+                    """
+                    INSERT INTO farmers
+                        (farmer_id, identity_key, details_json, eligibility_json, created_at)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        farmer_id,
+                        identity_key,
+                        json.dumps(details, ensure_ascii=False),
+                        json.dumps(eligibility, ensure_ascii=False),
+                        created_at,
+                    ),
+                )
+                return farmer_id, False, created_at
+            except sqlite3.IntegrityError:
+                collision = connection.execute(
+                    "SELECT farmer_id FROM farmers WHERE farmer_id = ?", (farmer_id,)
+                ).fetchone()
+                if collision is None:
+                    raise
+        raise RuntimeError("Unable to generate a unique farmer ID")
+
+
 @app.get("/")
 @app.get("/health")
 def health_check():
     return {"status": "healthy", "database": "ChromaDB Connected"}
+
+
+@app.post("/api/farmer/check-eligibility")
+async def check_farmer_eligibility(request: FarmerEligibilityRequest):
+    details = _clean_farmer_request(request)
+    eligibility = _scheme_eligibility(details)
+    farmer_id, is_existing, created_at = _save_or_get_farmer(details, eligibility)
+    return {
+        "farmer_id": farmer_id,
+        "is_existing": is_existing,
+        "created_at": created_at,
+        "eligibility": eligibility,
+    }
+
+
+@app.get("/api/farmer/{farmer_id}")
+async def get_farmer_by_id(farmer_id: str):
+    with sqlite3.connect(FARMER_DB_PATH, timeout=10) as connection:
+        connection.row_factory = sqlite3.Row
+        _create_farmer_table(connection)
+        row = connection.execute(
+            """
+            SELECT farmer_id, details_json, eligibility_json, created_at
+            FROM farmers WHERE farmer_id = ?
+            """,
+            (farmer_id,),
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Farmer ID not found")
+    return {
+        "farmer_id": row["farmer_id"],
+        "details": json.loads(row["details_json"]),
+        "eligibility": json.loads(row["eligibility_json"]),
+        "created_at": row["created_at"],
+    }
+
 
 # पोर्टलमधील शोध आणि चॅटसाठी API Endpoints
 @app.post("/chat")

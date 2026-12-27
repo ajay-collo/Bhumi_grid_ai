@@ -25,7 +25,7 @@ Why BHUMIGRID?
 |  |    - Kiosk UI Interface                               |  |
 |  |    - Static Local Assets (No External CDNs)           |  |
 |  +---------------------------+---------------------------+  |
-|                              | HTTP POST (127.0.0.1:8001)   |
+|                              | HTTP POST (127.0.0.1:8002)   |
 |  +---------------------------v---------------------------+  |
 |  | 2. Backend Gateway (FastAPI)                          |  |
 |  |    - Multi-method API Routing                         |  |
@@ -59,3 +59,5 @@ Ensure the following tools are installed on your host system:
     Ollama
 
 Farmer eligibility checks are available locally at `POST /api/farmer/check-eligibility`, with saved records retrievable at `GET /api/farmer/{farmer_id}`. Generated IDs and eligibility results are stored in the project-root `farmer_records.sqlite3` database. The preliminary checks use landholding of at most 2 hectares for PM-Kisan, PM-Kisan receipt for Namo Shetkari (assuming a Maharashtra farmer), any positive landholding for crop insurance, and an available water source for a solar pump. These are not an official government eligibility determination.
+
+Run the API with `python main.py` (port 8002). To start the local frontend, run `cd frontend && npm install && npm run dev`; it uses the local API at `http://127.0.0.1:8002` by default. Set `VITE_API_BASE_URL` to use a different local API address.

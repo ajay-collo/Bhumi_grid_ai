@@ -85,6 +85,44 @@ export async function getFarmerStats() {
   return body;
 }
 
+export async function recordFarmerAuthEvent({
+  farmerId,
+  loginMethod,
+  status,
+}) {
+  let response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}/api/farmer/auth-event`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        farmer_id: farmerId || null,
+        login_method: loginMethod,
+        status,
+      }),
+    });
+  } catch (cause) {
+    const error = new Error("Cannot reach backend server");
+    error.code = "BACKEND_OFFLINE";
+    error.cause = cause;
+    throw error;
+  }
+
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(
+      body?.detail || `Auth event request failed (${response.status})`,
+    );
+    error.status = response.status;
+    throw error;
+  }
+
+  return body;
+}
+
 export async function sendChatMessage(
   prompt,
   lang = "mr",

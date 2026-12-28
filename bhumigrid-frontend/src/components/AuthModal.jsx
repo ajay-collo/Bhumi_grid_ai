@@ -19,7 +19,12 @@ import {
   MapPin,
   ExternalLink,
 } from "lucide-react";
-import { createFarmerId, getFarmerById } from "../api/chatApi";
+import {
+  createFarmerId,
+  getFarmerById,
+  getFarmerStats,
+  recordFarmerAuthEvent,
+} from "../api/chatApi";
 
 /**
  * 36 Maharashtra Districts (Bilingual mr/en)
@@ -206,6 +211,24 @@ export default function AuthModal({
   const [successUser, setSuccessUser] = useState(null);
   const [resendTimer, setResendTimer] = useState(30);
   const timerRef = useRef(null);
+  const [farmerStats, setFarmerStats] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    let cancelled = false;
+    getFarmerStats()
+      .then((stats) => {
+        if (!cancelled) setFarmerStats(stats);
+      })
+      .catch(() => {
+        if (!cancelled) setFarmerStats(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   // Keyboard accessibility
   useEffect(() => {
@@ -371,6 +394,11 @@ export default function AuthModal({
         loginMethod: "Unique Farmer ID",
       });
     } catch (error) {
+      recordFarmerAuthEvent({
+        farmerId: normalizedId,
+        loginMethod: "Unique Farmer ID",
+        status: error.status === 404 ? "not_found" : "error",
+      }).catch(() => {});
       setErrorMessage(
         error.status === 404
           ? "हा शेतकरी आयडी सापडला नाही / Farmer ID not found. Please check and try again."
@@ -507,6 +535,20 @@ export default function AuthModal({
   function completeAuth(userData) {
     setSuccessUser(userData);
     setTimeout(() => {
+      const methodName = userData.loginMethod || "";
+      let loginMethod = "Demo";
+      if (methodName === "Unique Farmer ID") loginMethod = "Unique Farmer ID";
+      else if (methodName === "New Farmer ID") loginMethod = "New Farmer ID";
+      else if (methodName.includes("OTP")) loginMethod = "OTP";
+      else if (methodName.includes("Google")) loginMethod = "Google";
+      else if (methodName.includes("Sarkar")) loginMethod = "SSO";
+
+      recordFarmerAuthEvent({
+        farmerId: userData.farmer_id || userData.id,
+        loginMethod,
+        status: "success",
+      }).catch(() => {});
+
       onAuthSuccess(userData);
       onClose();
     }, 1100);
@@ -634,6 +676,43 @@ export default function AuthModal({
                 {isMr ? "शेतकरी आयडी तयार करा" : "Create Farmer ID"}
               </button>
             </div>
+
+            {farmerStats && (
+              <div
+                className="mt-3 grid grid-cols-3 gap-2"
+                aria-label={isMr ? "शेतकरी आयडी आकडेवारी" : "Farmer ID telemetry"}
+              >
+                {[
+                  {
+                    value: farmerStats.total_ids_created,
+                    mr: "एकूण आयडी",
+                    en: "Total IDs Ready",
+                  },
+                  {
+                    value: farmerStats.total_logins,
+                    mr: "एकूण लॉगिन",
+                    en: "Total Logins",
+                  },
+                  {
+                    value: farmerStats.unique_farmers_logged_in,
+                    mr: "अद्वितीय शेतकरी",
+                    en: "Unique Farmers",
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.en}
+                    className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-2 py-2 text-center"
+                  >
+                    <p className="text-sm font-bold text-emerald-700">
+                      {item.value ?? 0}
+                    </p>
+                    <p className="text-[9px] leading-tight text-slate-500">
+                      {isMr ? item.mr : item.en}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* SSO BUTTONS SECTION */}
             <div className="mt-4 space-y-2.5">

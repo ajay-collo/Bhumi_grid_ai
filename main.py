@@ -6,7 +6,7 @@ import sqlite3
 import string
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -121,6 +121,20 @@ class FarmerRegistrationRequest(BaseModel):
     taluka: str = Field(min_length=1, max_length=100)
     village: str = Field(min_length=1, max_length=100)
     land_crop_note: Optional[str] = Field(default=None, max_length=500)
+
+
+class FarmerAuthEventRequest(BaseModel):
+    farmer_id: Optional[str] = Field(default=None, max_length=100)
+    login_method: Literal[
+        "Unique Farmer ID",
+        "New Farmer ID",
+        "OTP",
+        "Mobile/Email OTP",
+        "Google",
+        "SSO",
+        "Demo",
+    ]
+    status: str = Field(pattern="^(success|not_found|error)$")
 
 
 def _clean_farmer_request(request: FarmerEligibilityRequest) -> dict:
@@ -467,6 +481,60 @@ async def get_farmer_by_id(farmer_id: str):
         "eligibility": row[6] if isinstance(row[6], dict) else json.loads(row[6]),
         "created_at": row[7].isoformat(),
     }
+
+
+@app.post("/api/farmer/auth-event")
+async def record_farmer_auth_event(request: FarmerAuthEventRequest):
+    if not get_database_url():
+        raise HTTPException(
+            status_code=503,
+            detail="PostgreSQL backend is not configured",
+        )
+
+    try:
+        with get_db_connection() as connection:
+            recorded_farmer_id = None
+            if request.farmer_id:
+                exists = connection.execute(
+                    "SELECT 1 FROM farmers WHERE farmer_id = %s",
+                    (request.farmer_id,),
+                ).fetchone()
+                if exists:
+                    recorded_farmer_id = request.farmer_id
+
+            connection.execute(
+                """
+                INSERT INTO farmer_auth_events (
+                    farmer_id,
+                    login_method,
+                    status
+                ) VALUES (%s, %s, %s)
+                """,
+                (
+                    recorded_farmer_id,
+                    request.login_method,
+                    request.status,
+                ),
+            )
+            if request.status == "success" and recorded_farmer_id:
+                connection.execute(
+                    """
+                    UPDATE farmers
+                    SET last_login_at = NOW()
+                    WHERE farmer_id = %s
+                    """,
+                    (recorded_farmer_id,),
+                )
+            connection.commit()
+    except HTTPException:
+        raise
+    except Exception as error:
+        raise HTTPException(
+            status_code=503,
+            detail=f"PostgreSQL backend unavailable: {error}",
+        ) from error
+
+    return {"recorded": True}
 
 
 # पोर्टलमधील शोध आणि चॅटसाठी API Endpoints

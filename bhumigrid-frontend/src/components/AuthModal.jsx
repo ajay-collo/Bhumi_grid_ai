@@ -19,7 +19,7 @@ import {
   MapPin,
   ExternalLink,
 } from "lucide-react";
-import { getFarmerById } from "../api/chatApi";
+import { createFarmerId, getFarmerById } from "../api/chatApi";
 
 /**
  * 36 Maharashtra Districts (Bilingual mr/en)
@@ -192,6 +192,13 @@ export default function AuthModal({
   const [signUpMobile, setSignUpMobile] = useState("");
   const [signUpPassword, setSignUpPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [registrationName, setRegistrationName] = useState("");
+  const [registrationDistrict, setRegistrationDistrict] = useState("pune");
+  const [registrationTaluka, setRegistrationTaluka] = useState("");
+  const [registrationVillage, setRegistrationVillage] = useState("");
+  const [registrationNote, setRegistrationNote] = useState("");
+  const [createdFarmer, setCreatedFarmer] = useState(null);
+  const [farmerIdCopied, setFarmerIdCopied] = useState(false);
 
   // Common UI states
   const [isLoading, setIsLoading] = useState(false);
@@ -354,11 +361,13 @@ export default function AuthModal({
         id: farmer.farmer_id,
         farmer_id: farmer.farmer_id,
         name: farmerName,
+        nameMr: farmerName,
         farmer_name: farmerName,
         village: details.village ?? farmer.village,
         taluka: details.taluka ?? farmer.taluka,
         district: details.district ?? farmer.district,
         eligibility: farmer.eligibility,
+        verifiedBy: "Unique Farmer ID",
         loginMethod: "Unique Farmer ID",
       });
     } catch (error) {
@@ -372,6 +381,69 @@ export default function AuthModal({
     } finally {
       setIsLoading(false);
     }
+  }
+
+  async function handleCreateFarmerId(e) {
+    e.preventDefault();
+    if (isLoading) return;
+
+    clearErrors();
+    setCreatedFarmer(null);
+    setFarmerIdCopied(false);
+    setIsLoading(true);
+
+    try {
+      const selectedDistrict = MAHARASHTRA_DISTRICTS.find(
+        (item) => item.id === registrationDistrict,
+      );
+      const farmer = await createFarmerId({
+        farmer_name: registrationName.trim(),
+        district: selectedDistrict?.en ?? registrationDistrict,
+        taluka: registrationTaluka.trim(),
+        village: registrationVillage.trim(),
+        land_crop_note: registrationNote.trim() || undefined,
+      });
+      setCreatedFarmer(farmer);
+    } catch (error) {
+      setErrorMessage(
+        error.code === "BACKEND_OFFLINE"
+          ? "सर्व्हरशी संपर्क होऊ शकला नाही / Cannot reach backend server. Please try again."
+          : error.status === 422
+            ? "कृपया आवश्यक माहिती तपासा / Please check the required details."
+            : "आयडी तयार करता आला नाही / Could not create Farmer ID. Please try again.",
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function copyCreatedFarmerId() {
+    try {
+      await navigator.clipboard.writeText(createdFarmer.farmer_id);
+      setFarmerIdCopied(true);
+    } catch {
+      setErrorMessage(
+        "आयडी कॉपी करता आला नाही / Could not copy ID. Please select and copy it.",
+      );
+    }
+  }
+
+  function continueWithCreatedFarmer() {
+    const details = createdFarmer.details;
+    completeAuth({
+      ...createdFarmer,
+      id: createdFarmer.farmer_id,
+      farmer_id: createdFarmer.farmer_id,
+      name: details.farmer_name,
+      nameMr: details.farmer_name,
+      farmer_name: details.farmer_name,
+      village: details.village,
+      taluka: details.taluka,
+      district: details.district,
+      eligibility: createdFarmer.eligibility,
+      verifiedBy: "Unique Farmer ID",
+      loginMethod: "New Farmer ID",
+    });
   }
 
   // --- SIGN UP FLOW: Create Account ---
@@ -545,6 +617,22 @@ export default function AuthModal({
               >
                 {isMr ? "नवीन खाते तयार करा (Register)" : "Create New Account"}
               </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("farmerCreate");
+                  setCreatedFarmer(null);
+                  clearErrors();
+                }}
+                className={`relative z-10 flex-1 py-2 text-center transition-all duration-200 rounded-xl ${
+                  activeTab === "farmerCreate"
+                    ? "bg-white text-slate-900 font-bold shadow-sm"
+                    : "hover:text-slate-900"
+                }`}
+              >
+                {isMr ? "शेतकरी आयडी तयार करा" : "Create Farmer ID"}
+              </button>
             </div>
 
             {/* SSO BUTTONS SECTION */}
@@ -668,10 +756,14 @@ export default function AuthModal({
                     </button>
                     <button
                       type="button"
-                      onClick={onOpenQuiz}
+                      onClick={() => {
+                        setActiveTab("farmerCreate");
+                        setCreatedFarmer(null);
+                        clearErrors();
+                      }}
                       className="w-full text-center text-xs font-medium text-emerald-700 hover:underline"
                     >
-                      आयडी नाही का? पात्रता तपासून नवीन आयडी तयार करा / Don&apos;t have an ID? Check eligibility
+                      आयडी नाही का? नवीन आयडी तयार करा / Don&apos;t have an ID? Create one
                     </button>
                   </form>
                 ) : signInStep === "input" ? (
@@ -965,6 +1057,165 @@ export default function AuthModal({
                   )}
                 </button>
               </form>
+            )}
+
+            {activeTab === "farmerCreate" && (
+              <div className="mt-4 space-y-4">
+                {createdFarmer ? (
+                  <div className="space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4">
+                    <div className="text-center">
+                      <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-600" />
+                      <h3 className="mt-2 text-base font-bold text-emerald-900">
+                        {createdFarmer.is_existing
+                          ? "शेतकरी आयडी आधीपासून उपलब्ध / Farmer ID already exists"
+                          : "नवीन शेतकरी आयडी तयार झाला / Farmer ID created"}
+                      </h3>
+                    </div>
+                    <p className="rounded-xl border border-emerald-200 bg-white px-3 py-3 text-center font-mono text-lg font-bold tracking-wide text-slate-900">
+                      {createdFarmer.farmer_id}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={copyCreatedFarmerId}
+                      className="w-full rounded-xl border border-emerald-300 bg-white py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50"
+                    >
+                      {farmerIdCopied
+                        ? "कॉपी झाला / Copied"
+                        : "आयडी कॉपी करा / Copy ID"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={continueWithCreatedFarmer}
+                      className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 py-3 text-sm font-semibold text-white shadow-md shadow-emerald-600/20 hover:from-emerald-700 hover:to-teal-700"
+                    >
+                      पोर्टलवर पुढे जा / Continue to Portal
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">
+                        {isMr
+                          ? "झटपट शेतकरी आयडी नोंदणी"
+                          : "Quick Farmer ID Registration"}
+                      </h3>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        {isMr
+                          ? "आधार किंवा सरकारी ओळखपत्र आवश्यक नाही."
+                          : "No Aadhaar or government ID required."}
+                      </p>
+                    </div>
+                    <form
+                      onSubmit={handleCreateFarmerId}
+                      className="space-y-3"
+                    >
+                      <label className="block text-xs font-semibold text-slate-700">
+                        {isMr ? "शेतकऱ्याचे नाव" : "Farmer Name"}
+                        <input
+                          required
+                          maxLength={200}
+                          value={registrationName}
+                          onChange={(event) => {
+                            setRegistrationName(event.target.value);
+                            clearErrors();
+                          }}
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                        />
+                      </label>
+                      <label className="block text-xs font-semibold text-slate-700">
+                        {isMr ? "जिल्हा" : "District"}
+                        <select
+                          value={registrationDistrict}
+                          onChange={(event) =>
+                            setRegistrationDistrict(event.target.value)
+                          }
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                        >
+                          {MAHARASHTRA_DISTRICTS.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {isMr ? `${item.mr} (${item.en})` : item.en}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div className="grid grid-cols-2 gap-3">
+                        <label className="block text-xs font-semibold text-slate-700">
+                          {isMr ? "तालुका" : "Taluka"}
+                          <input
+                            required
+                            maxLength={100}
+                            value={registrationTaluka}
+                            onChange={(event) =>
+                              setRegistrationTaluka(event.target.value)
+                            }
+                            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                          />
+                        </label>
+                        <label className="block text-xs font-semibold text-slate-700">
+                          {isMr ? "गाव" : "Village"}
+                          <input
+                            required
+                            maxLength={100}
+                            value={registrationVillage}
+                            onChange={(event) =>
+                              setRegistrationVillage(event.target.value)
+                            }
+                            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                          />
+                        </label>
+                      </div>
+                      <label className="block text-xs font-semibold text-slate-700">
+                        {isMr
+                          ? "जमीन / पिकाची नोंद (ऐच्छिक)"
+                          : "Land / crop note (optional)"}
+                        <textarea
+                          maxLength={500}
+                          value={registrationNote}
+                          onChange={(event) =>
+                            setRegistrationNote(event.target.value)
+                          }
+                          rows={2}
+                          className="mt-1 w-full resize-y rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                        />
+                      </label>
+                      <button
+                        type="submit"
+                        disabled={
+                          isLoading ||
+                          !registrationName.trim() ||
+                          !registrationTaluka.trim() ||
+                          !registrationVillage.trim()
+                        }
+                        className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 py-3 text-sm font-semibold text-white shadow-md shadow-emerald-600/20 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {isLoading ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          "शेतकरी आयडी तयार करा / Create Farmer ID"
+                        )}
+                      </button>
+                    </form>
+                    <div className="relative py-1">
+                      <div className="absolute inset-0 flex items-center">
+                        <div className="w-full border-t border-slate-200" />
+                      </div>
+                      <div className="relative flex justify-center">
+                        <span className="bg-white px-3 text-[10px] uppercase tracking-wide text-slate-400">
+                          {isMr ? "किंवा" : "or"}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onOpenQuiz}
+                      className="w-full rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                    >
+                      पात्रता तपासा आणि आयडी तयार करा / Check Eligibility &amp; Generate ID
+                    </button>
+                  </>
+                )}
+              </div>
             )}
 
             {/* Footer Attribution */}

@@ -61,3 +61,38 @@ Ensure the following tools are installed on your host system:
 Farmer eligibility checks are available locally at `POST /api/farmer/check-eligibility`, with saved records retrievable at `GET /api/farmer/{farmer_id}`. Generated IDs and eligibility results are stored in the project-root `farmer_records.sqlite3` database. The preliminary checks use landholding of at most 2 hectares for PM-Kisan, PM-Kisan receipt for Namo Shetkari (assuming a Maharashtra farmer), any positive landholding for crop insurance, and an available water source for a solar pump. These are not an official government eligibility determination.
 
 Run the API on loopback with `python -m uvicorn main:app --host 127.0.0.1 --port 8002` (or `python main.py`). CORS is allowed for the local Vite origins `http://localhost:5173` and `http://127.0.0.1:5173`. To start the local frontend, run `cd frontend && npm install && npm run dev`; it uses the local API at `http://127.0.0.1:8002` by default. Set `VITE_API_BASE_URL` to use a different local API address.
+
+## PostgreSQL farmer records and telemetry
+
+Set `DATABASE_URL` to a PostgreSQL connection string before starting the API. The
+value is passed to the psycopg connection pool; it must not be hard-coded or committed:
+
+```bash
+DATABASE_URL="postgresql://user:password@127.0.0.1:5432/bhumigrid"
+python -m uvicorn main:app --host 127.0.0.1 --port 8002
+```
+
+On startup, the API initializes the `farmers` and `farmer_auth_events` tables. The
+`farmers` table stores the public Farmer ID, name, district, taluka, village,
+land/crop note, eligibility JSON, creation source, and optional last-login time.
+Authentication telemetry is stored in `farmer_auth_events`. Neither table stores
+Aadhaar or other government ID values.
+
+When a `farmer_records.sqlite3` database is available, migrate existing records once
+after the PostgreSQL schema has been initialized:
+
+```bash
+DATABASE_URL="postgresql://user:password@127.0.0.1:5432/bhumigrid" \
+python scripts/migrate_sqlite_to_postgres.py
+```
+
+The migration inserts only missing `farmer_id` values and uses parameterized
+PostgreSQL operations.
+
+Farmer API endpoints:
+
+- `POST /api/farmer/check-eligibility` — quiz/eligibility save
+- `POST /api/farmer` — quick/new Farmer ID registration
+- `GET /api/farmer/{farmer_id}` — saved farmer record lookup
+- `POST /api/farmer/auth-event` — login telemetry
+- `GET /api/farmer/stats` — Farmer ID and login telemetry

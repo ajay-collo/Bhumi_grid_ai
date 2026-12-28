@@ -1,12 +1,12 @@
-import os
 from contextlib import contextmanager
 from typing import Iterator, Optional
 
 from psycopg import Connection
 from psycopg_pool import ConnectionPool
+from app.config import DATABASE_URL as DEFAULT_DATABASE_URL
 
 
-DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+DATABASE_URL = DEFAULT_DATABASE_URL
 
 _pool: Optional[ConnectionPool] = None
 

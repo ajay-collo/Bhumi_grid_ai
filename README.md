@@ -58,7 +58,7 @@ Ensure the following tools are installed on your host system:
 
     Ollama
 
-Farmer eligibility checks are available locally at `POST /api/farmer/check-eligibility`, with saved records retrievable at `GET /api/farmer/{farmer_id}`. Generated IDs and eligibility results are stored in the project-root `farmer_records.sqlite3` database. The preliminary checks use landholding of at most 2 hectares for PM-Kisan, PM-Kisan receipt for Namo Shetkari (assuming a Maharashtra farmer), any positive landholding for crop insurance, and an available water source for a solar pump. These are not an official government eligibility determination.
+Farmer eligibility checks are available locally at `POST /api/farmer/check-eligibility`, with saved records retrievable at `GET /api/farmer/{farmer_id}`. With `DATABASE_URL` configured, generated IDs and eligibility results are stored in PostgreSQL. Without PostgreSQL configuration, these farmer endpoints return a clear `503` response until the database is configured. The preliminary checks use landholding of at most 2 hectares for PM-Kisan, PM-Kisan receipt for Namo Shetkari (assuming a Maharashtra farmer), any positive landholding for crop insurance, and an available water source for a solar pump. These are not an official government eligibility determination.
 
 Run the API on loopback with `python -m uvicorn main:app --host 127.0.0.1 --port 8002` (or `python main.py`). CORS is allowed for the local Vite origins `http://localhost:5173` and `http://127.0.0.1:5173`. To start the local frontend, run `cd frontend && npm install && npm run dev`; it uses the local API at `http://127.0.0.1:8002` by default. Set `VITE_API_BASE_URL` to use a different local API address.
 

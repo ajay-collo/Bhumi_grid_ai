@@ -19,6 +19,7 @@ import {
   MapPin,
   ExternalLink,
 } from "lucide-react";
+import { getFarmerById } from "../api/chatApi";
 
 /**
  * 36 Maharashtra Districts (Bilingual mr/en)
@@ -72,7 +73,6 @@ const DEMO_CITIZENS = [
     nameMr: "श्री. रामचंद्र पाटील",
     initials: "RP",
     phone: "+91 98234 56789",
-    aadhaar: "•••• •••• 4821",
     email: "ramchandra.patil@agri.mahabhumi.gov.in",
     role: "शेतकरी खातेदार / Farmer",
     district: "पुणे (Pune)",
@@ -82,7 +82,7 @@ const DEMO_CITIZENS = [
     khataNo: "खाते क्र. 492",
     landArea: "2.40 हेक्टर",
     verified: true,
-    verifiedBy: "MahaOnline / UIDAI e-KYC",
+    verifiedBy: "MahaOnline profile",
     schemeBeneficiary: "नमो शेतकरी महासन्मान निधी + PM-Kisan",
   },
   {
@@ -91,7 +91,6 @@ const DEMO_CITIZENS = [
     nameMr: "श्रीमती सुनीता जाधव",
     initials: "SJ",
     phone: "+91 94220 12345",
-    aadhaar: "•••• •••• 9104",
     email: "sunita.jadhav@agri.mahabhumi.gov.in",
     role: "शेतकरी व योजना लाभार्थी",
     district: "नाशिक (Nashik)",
@@ -101,7 +100,7 @@ const DEMO_CITIZENS = [
     khataNo: "खाते क्र. 318",
     landArea: "1.85 हेक्टर",
     verified: true,
-    verifiedBy: "MahaOnline / UIDAI e-KYC",
+    verifiedBy: "MahaOnline profile",
     schemeBeneficiary: "१ रुपयात पीक विमा + सौर कृषी पंप",
   },
   {
@@ -110,7 +109,6 @@ const DEMO_CITIZENS = [
     nameMr: "श्री. विठ्ठल शिंदे",
     initials: "VS",
     phone: "+91 97654 98765",
-    aadhaar: "•••• •••• 6332",
     email: "vitthal.shinde@citizen.maha.gov.in",
     role: "नागरिक / जमीन मालक",
     district: "सातारा (Satara)",
@@ -120,7 +118,7 @@ const DEMO_CITIZENS = [
     khataNo: "खाते क्र. 104",
     landArea: "0.95 हेक्टर",
     verified: true,
-    verifiedBy: "UIDAI Aadhaar Verified",
+    verifiedBy: "Demo profile",
     schemeBeneficiary: "ई-फेरफार नोंदणी अर्जदार",
   },
 ];
@@ -170,6 +168,7 @@ export default function AuthModal({
   initialMode = "signin", // "signin" | "signup"
   onClose,
   onAuthSuccess,
+  onOpenQuiz,
   lang = "mr",
 }) {
   const isMr = lang === "mr";
@@ -184,6 +183,8 @@ export default function AuthModal({
   const [signInIdentifier, setSignInIdentifier] = useState("");
   const [signInStep, setSignInStep] = useState("input"); // "input" | "otp"
   const [signInOtp, setSignInOtp] = useState("");
+  const [signInMethod, setSignInMethod] = useState("otp");
+  const [farmerId, setFarmerId] = useState("");
 
   // Sign Up tab state
   const [fullName, setFullName] = useState("");
@@ -268,7 +269,6 @@ export default function AuthModal({
         nameMr: "श्री. रामचंद्र पाटील",
         initials: "RP",
         phone: "+91 98234 56789",
-        aadhaar: "•••• •••• 4821",
         email: "ramchandra.patil@agri.mahabhumi.gov.in",
         role: "शेतकरी खातेदार / Farmer",
         district: "पुणे (Pune)",
@@ -331,6 +331,47 @@ export default function AuthModal({
       };
       completeAuth(user);
     }, 800);
+  }
+
+  async function handleFarmerIdSignIn(e) {
+    e.preventDefault();
+    if (isLoading) return;
+
+    const normalizedId = farmerId.trim().toUpperCase();
+    if (!normalizedId) return;
+
+    clearErrors();
+    setFarmerId(normalizedId);
+    setIsLoading(true);
+
+    try {
+      const farmer = await getFarmerById(normalizedId);
+      const details = farmer.details ?? farmer;
+      const farmerName = details.farmer_name ?? farmer.farmer_name;
+
+      completeAuth({
+        ...farmer,
+        id: farmer.farmer_id,
+        farmer_id: farmer.farmer_id,
+        name: farmerName,
+        farmer_name: farmerName,
+        village: details.village ?? farmer.village,
+        taluka: details.taluka ?? farmer.taluka,
+        district: details.district ?? farmer.district,
+        eligibility: farmer.eligibility,
+        loginMethod: "Unique Farmer ID",
+      });
+    } catch (error) {
+      setErrorMessage(
+        error.status === 404
+          ? "हा शेतकरी आयडी सापडला नाही / Farmer ID not found. Please check and try again."
+          : error.code === "BACKEND_OFFLINE"
+            ? "सर्व्हरशी संपर्क होऊ शकला नाही / Cannot reach backend server. Please try again."
+            : "साइन इन करता आले नाही / Sign-in failed. Please try again.",
+      );
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   // --- SIGN UP FLOW: Create Account ---
@@ -557,7 +598,83 @@ export default function AuthModal({
             {/* TAB 1: SIGN IN (Mobile / Email + OTP) */}
             {activeTab === "signin" && (
               <div className="space-y-4">
-                {signInStep === "input" ? (
+                <div
+                  className="flex rounded-xl bg-slate-100 p-1"
+                  role="tablist"
+                  aria-label={isMr ? "साइन इन पद्धत" : "Sign-in method"}
+                >
+                  {[
+                    {
+                      id: "farmerId",
+                      label: isMr ? "शेतकरी आयडी" : "Farmer ID",
+                    },
+                    {
+                      id: "otp",
+                      label: isMr ? "मोबाईल / ओटीपी" : "Mobile / OTP",
+                    },
+                  ].map((method) => (
+                    <button
+                      key={method.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={signInMethod === method.id}
+                      onClick={() => {
+                        setSignInMethod(method.id);
+                        clearErrors();
+                      }}
+                      className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                        signInMethod === method.id
+                          ? "bg-white text-slate-900 shadow-sm"
+                          : "text-slate-500 hover:text-slate-900"
+                      }`}
+                    >
+                      {method.label}
+                    </button>
+                  ))}
+                </div>
+
+                {signInMethod === "farmerId" ? (
+                  <form
+                    onSubmit={handleFarmerIdSignIn}
+                    className="space-y-3"
+                  >
+                    <label className="block text-xs font-semibold text-slate-700">
+                      {isMr ? "युनिक शेतकरी आयडी" : "Unique Farmer ID"}
+                      <input
+                        type="text"
+                        value={farmerId}
+                        onChange={(event) => {
+                          setFarmerId(event.target.value.toUpperCase());
+                          clearErrors();
+                        }}
+                        placeholder="उदा. MH-PUN-2026-4A9K2B"
+                        autoComplete="off"
+                        className="mt-1 w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3.5 text-sm font-sans text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      disabled={isLoading || !farmerId.trim()}
+                      className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 py-3 text-sm font-semibold text-white shadow-md shadow-emerald-600/20 transition-all hover:from-emerald-700 hover:to-teal-700 disabled:cursor-not-allowed disabled:opacity-50 active:scale-[0.99]"
+                    >
+                      {isLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <>
+                          <span>Sign In with Farmer ID →</span>
+                          <ArrowRight className="h-4 w-4" />
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onOpenQuiz}
+                      className="w-full text-center text-xs font-medium text-emerald-700 hover:underline"
+                    >
+                      आयडी नाही का? पात्रता तपासून नवीन आयडी तयार करा / Don&apos;t have an ID? Check eligibility
+                    </button>
+                  </form>
+                ) : signInStep === "input" ? (
                   <form onSubmit={handleRequestSignInOtp} className="space-y-4">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">

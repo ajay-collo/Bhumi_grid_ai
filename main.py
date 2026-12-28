@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from app.database import get_database_url, get_db_connection, init_db
+from app.farmer.routes import router as farmer_router
 from langchain_chroma import Chroma
 from langchain_ollama import OllamaEmbeddings
 from langchain_ollama import ChatOllama
@@ -31,6 +32,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("bhumigrid.api")
 
 app = FastAPI(title="BhumiGrid AI RAG Engine")
+app.include_router(farmer_router)
 
 @app.on_event("startup")
 def initialize_postgresql() -> None:

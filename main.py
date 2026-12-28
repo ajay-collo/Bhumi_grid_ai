@@ -406,7 +406,11 @@ def health_check():
 async def check_farmer_eligibility(request: FarmerEligibilityRequest):
     details = _clean_farmer_request(request)
     eligibility = _scheme_eligibility(details)
-    farmer_id, is_existing, created_at = _save_or_get_farmer(details, eligibility)
+    farmer_id, is_existing, created_at = _save_farmer_postgres(
+        details,
+        eligibility,
+        created_source="quiz",
+    )
     return {
         "farmer_id": farmer_id,
         "is_existing": is_existing,

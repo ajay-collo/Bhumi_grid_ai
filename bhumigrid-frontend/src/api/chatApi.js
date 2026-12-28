@@ -61,6 +61,30 @@ export async function createFarmerId(payload) {
   return body;
 }
 
+export async function getFarmerStats() {
+  let response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}/api/farmer/stats`);
+  } catch (cause) {
+    const error = new Error("Cannot reach backend server");
+    error.code = "BACKEND_OFFLINE";
+    error.cause = cause;
+    throw error;
+  }
+
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(
+      body?.detail || `Farmer stats request failed (${response.status})`,
+    );
+    error.status = response.status;
+    throw error;
+  }
+
+  return body;
+}
+
 export async function sendChatMessage(
   prompt,
   lang = "mr",

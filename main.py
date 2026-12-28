@@ -436,6 +436,104 @@ async def create_farmer_id(request: FarmerRegistrationRequest):
     }
 
 
+@app.get("/api/farmer/stats")
+async def get_farmer_stats():
+    if not get_database_url():
+        raise HTTPException(
+            status_code=503,
+            detail="PostgreSQL backend is not configured",
+        )
+
+    try:
+        with get_db_connection() as connection:
+            total_ids_created = connection.execute(
+                "SELECT COUNT(*) FROM farmers"
+            ).fetchone()[0]
+            total_logins = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM farmer_auth_events
+                WHERE status = 'success'
+                """
+            ).fetchone()[0]
+            unique_farmers_logged_in = connection.execute(
+                """
+                SELECT COUNT(DISTINCT farmer_id)
+                FROM farmer_auth_events
+                WHERE status = 'success' AND farmer_id IS NOT NULL
+                """
+            ).fetchone()[0]
+            logins_by_method = {
+                row[0]: row[1]
+                for row in connection.execute(
+                    """
+                    SELECT login_method, COUNT(*)
+                    FROM farmer_auth_events
+                    WHERE status = 'success'
+                    GROUP BY login_method
+                    ORDER BY COUNT(*) DESC
+                    """
+                ).fetchall()
+            }
+            ids_by_district = {
+                row[0]: row[1]
+                for row in connection.execute(
+                    """
+                    SELECT district, COUNT(*)
+                    FROM farmers
+                    GROUP BY district
+                    ORDER BY COUNT(*) DESC
+                    """
+                ).fetchall()
+            }
+            ids_by_date = [
+                {"date": row[0].isoformat(), "count": row[1]}
+                for row in connection.execute(
+                    """
+                    SELECT created_at::date AS activity_date, COUNT(*)
+                    FROM farmers
+                    GROUP BY activity_date
+                    ORDER BY activity_date DESC
+                    LIMIT 30
+                    """
+                ).fetchall()
+            ]
+            activity_24h = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM farmer_auth_events
+                WHERE created_at >= NOW() - INTERVAL '24 hours'
+                """
+            ).fetchone()[0]
+            activity_7d = connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM farmer_auth_events
+                WHERE created_at >= NOW() - INTERVAL '7 days'
+                """
+            ).fetchone()[0]
+    except HTTPException:
+        raise
+    except Exception as error:
+        raise HTTPException(
+            status_code=503,
+            detail=f"PostgreSQL backend unavailable: {error}",
+        ) from error
+
+    return {
+        "total_ids_created": total_ids_created,
+        "total_logins": total_logins,
+        "unique_farmers_logged_in": unique_farmers_logged_in,
+        "logins_by_method": logins_by_method,
+        "ids_by_district": ids_by_district,
+        "ids_by_date": ids_by_date,
+        "recent_activity_count": {
+            "24h": activity_24h,
+            "7d": activity_7d,
+        },
+    }
+
+
 @app.get("/api/farmer/{farmer_id}")
 async def get_farmer_by_id(farmer_id: str):
     if not get_database_url():

@@ -12,7 +12,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from app.database import init_db
+from app.database import get_database_url, get_db_connection, init_db
 from langchain_chroma import Chroma
 from langchain_ollama import OllamaEmbeddings
 from langchain_ollama import ChatOllama
@@ -287,6 +287,101 @@ def _save_or_get_farmer(details: dict, eligibility: dict) -> tuple[str, bool, st
         raise RuntimeError("Unable to generate a unique farmer ID")
 
 
+def _save_farmer_postgres(
+    details: dict,
+    eligibility: dict,
+    created_source: str = "registration",
+) -> tuple[str, bool, str]:
+    if not get_database_url():
+        raise HTTPException(
+            status_code=503,
+            detail="PostgreSQL backend is not configured",
+        )
+
+    identity_json = json.dumps(details, sort_keys=True, ensure_ascii=False)
+    identity_key = hashlib.sha256(identity_json.encode("utf-8")).hexdigest()
+
+    try:
+        with get_db_connection() as connection:
+            existing = connection.execute(
+                """
+                SELECT farmer_id, created_at
+                FROM farmers
+                WHERE identity_key = %s
+                """,
+                (identity_key,),
+            ).fetchone()
+            if existing:
+                return str(existing[0]), True, existing[1].isoformat()
+
+            year = date.today().year
+            for attempt in range(1000):
+                seed = f"{identity_key}:{year}:{attempt}".encode("utf-8")
+                suffix_number = int.from_bytes(
+                    hashlib.sha256(seed).digest()[:8],
+                    "big",
+                )
+                suffix = ""
+                for _ in range(6):
+                    suffix = (
+                        FARMER_ID_ALPHABET[suffix_number % len(FARMER_ID_ALPHABET)]
+                        + suffix
+                    )
+                    suffix_number //= len(FARMER_ID_ALPHABET)
+
+                farmer_id = f"MH-{_district_code(details['district'])}-{year}-{suffix}"
+                created_at = datetime.now(timezone.utc)
+                try:
+                    connection.execute(
+                        """
+                        INSERT INTO farmers (
+                            farmer_id,
+                            identity_key,
+                            farmer_name,
+                            village,
+                            taluka,
+                            district,
+                            land_crop_note,
+                            eligibility_json,
+                            created_at,
+                            created_source
+                        ) VALUES (
+                            %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s
+                        )
+                        """,
+                        (
+                            farmer_id,
+                            identity_key,
+                            details["farmer_name"],
+                            details["village"],
+                            details["taluka"],
+                            details["district"],
+                            details.get("land_crop_note") or details.get("survey_no"),
+                            json.dumps(eligibility, ensure_ascii=False),
+                            created_at,
+                            created_source,
+                        ),
+                    )
+                    connection.commit()
+                    return farmer_id, False, created_at.isoformat()
+                except Exception as error:
+                    connection.rollback()
+                    duplicate = connection.execute(
+                        "SELECT 1 FROM farmers WHERE farmer_id = %s",
+                        (farmer_id,),
+                    ).fetchone()
+                    if duplicate is None:
+                        raise error
+            raise RuntimeError("Unable to generate a unique farmer ID")
+    except HTTPException:
+        raise
+    except Exception as error:
+        raise HTTPException(
+            status_code=503,
+            detail=f"PostgreSQL backend unavailable: {error}",
+        ) from error
+
+
 @app.get("/")
 @app.get("/health")
 def health_check():
@@ -309,7 +404,11 @@ async def check_farmer_eligibility(request: FarmerEligibilityRequest):
 @app.post("/api/farmer")
 async def create_farmer_id(request: FarmerRegistrationRequest):
     details = _clean_farmer_registration(request)
-    farmer_id, is_existing, created_at = _save_or_get_farmer(details, {})
+    farmer_id, is_existing, created_at = _save_farmer_postgres(
+        details,
+        {},
+        created_source="registration",
+    )
     return {
         "farmer_id": farmer_id,
         "is_existing": is_existing,
@@ -321,23 +420,52 @@ async def create_farmer_id(request: FarmerRegistrationRequest):
 
 @app.get("/api/farmer/{farmer_id}")
 async def get_farmer_by_id(farmer_id: str):
-    with sqlite3.connect(FARMER_DB_PATH, timeout=10) as connection:
-        connection.row_factory = sqlite3.Row
-        _create_farmer_table(connection)
-        row = connection.execute(
-            """
-            SELECT farmer_id, details_json, eligibility_json, created_at
-            FROM farmers WHERE farmer_id = ?
-            """,
-            (farmer_id,),
-        ).fetchone()
+    if not get_database_url():
+        raise HTTPException(
+            status_code=503,
+            detail="PostgreSQL backend is not configured",
+        )
+    try:
+        with get_db_connection() as connection:
+            row = connection.execute(
+                """
+                SELECT
+                    farmer_id,
+                    farmer_name,
+                    village,
+                    taluka,
+                    district,
+                    land_crop_note,
+                    eligibility_json,
+                    created_at
+                FROM farmers
+                WHERE farmer_id = %s
+                """,
+                (farmer_id,),
+            ).fetchone()
+    except HTTPException:
+        raise
+    except Exception as error:
+        raise HTTPException(
+            status_code=503,
+            detail=f"PostgreSQL backend unavailable: {error}",
+        ) from error
+
     if row is None:
         raise HTTPException(status_code=404, detail="Farmer ID not found")
+
+    details = {
+        "farmer_name": row[1],
+        "village": row[2],
+        "taluka": row[3],
+        "district": row[4],
+        "land_crop_note": row[5],
+    }
     return {
-        "farmer_id": row["farmer_id"],
-        "details": json.loads(row["details_json"]),
-        "eligibility": json.loads(row["eligibility_json"]),
-        "created_at": row["created_at"],
+        "farmer_id": row[0],
+        "details": details,
+        "eligibility": row[6] if isinstance(row[6], dict) else json.loads(row[6]),
+        "created_at": row[7].isoformat(),
     }
 
 

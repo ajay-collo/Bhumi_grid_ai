@@ -12,6 +12,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from app.database import init_db
 from langchain_chroma import Chroma
 from langchain_ollama import OllamaEmbeddings
 from langchain_ollama import ChatOllama
@@ -30,6 +31,10 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("bhumigrid.api")
 
 app = FastAPI(title="BhumiGrid AI RAG Engine")
+
+@app.on_event("startup")
+def initialize_postgresql() -> None:
+    init_db()
 
 # Frontend/Portal Integration साठी CORS support
 app.add_middleware(

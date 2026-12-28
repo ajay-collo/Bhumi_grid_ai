@@ -27,6 +27,40 @@ export async function getFarmerById(farmerId) {
   return response.json();
 }
 
+export async function createFarmerId(payload) {
+  let response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}/api/farmer`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (cause) {
+    const error = new Error("Cannot reach backend server");
+    error.code = "BACKEND_OFFLINE";
+    error.cause = cause;
+    throw error;
+  }
+
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(
+      body?.detail
+        ? Array.isArray(body.detail)
+          ? body.detail.map((issue) => issue.msg).join(", ")
+          : body.detail
+        : `Farmer registration failed (${response.status})`,
+    );
+    error.status = response.status;
+    throw error;
+  }
+
+  return body;
+}
+
 export async function sendChatMessage(
   prompt,
   lang = "mr",

@@ -110,6 +110,14 @@ class FarmerEligibilityRequest(BaseModel):
     survey_no: Optional[str] = Field(default=None, max_length=100)
 
 
+class FarmerRegistrationRequest(BaseModel):
+    farmer_name: str = Field(min_length=1, max_length=200)
+    district: str = Field(min_length=1, max_length=100)
+    taluka: str = Field(min_length=1, max_length=100)
+    village: str = Field(min_length=1, max_length=100)
+    land_crop_note: Optional[str] = Field(default=None, max_length=500)
+
+
 def _clean_farmer_request(request: FarmerEligibilityRequest) -> dict:
     details = request.model_dump()
     for field in ("farmer_name", "district", "taluka", "village"):
@@ -119,6 +127,17 @@ def _clean_farmer_request(request: FarmerEligibilityRequest) -> dict:
     if details["survey_no"] is not None:
         details["survey_no"] = details["survey_no"].strip() or None
     details["land_area_hectares"] = round(details["land_area_hectares"], 6)
+    return details
+
+
+def _clean_farmer_registration(request: FarmerRegistrationRequest) -> dict:
+    details = request.model_dump()
+    for field in ("farmer_name", "district", "taluka", "village"):
+        details[field] = details[field].strip()
+        if not details[field]:
+            raise HTTPException(status_code=422, detail=f"{field} must not be blank")
+    if details["land_crop_note"] is not None:
+        details["land_crop_note"] = details["land_crop_note"].strip() or None
     return details
 
 
@@ -279,6 +298,19 @@ async def check_farmer_eligibility(request: FarmerEligibilityRequest):
         "is_existing": is_existing,
         "created_at": created_at,
         "eligibility": eligibility,
+    }
+
+
+@app.post("/api/farmer")
+async def create_farmer_id(request: FarmerRegistrationRequest):
+    details = _clean_farmer_registration(request)
+    farmer_id, is_existing, created_at = _save_or_get_farmer(details, {})
+    return {
+        "farmer_id": farmer_id,
+        "is_existing": is_existing,
+        "created_at": created_at,
+        "details": details,
+        "eligibility": {},
     }
 
 

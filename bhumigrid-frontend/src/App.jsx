@@ -2053,6 +2053,11 @@ export default function App() {
     setIsAuthOpen(false);
   }
 
+  function openEligibilityQuiz() {
+    setIsAuthOpen(false);
+    setActiveOverlay("quiz");
+  }
+
   function handleAuthSuccess(userData) {
     setUser(userData);
     setIsAuthOpen(false);
@@ -2125,6 +2130,7 @@ export default function App() {
           initialMode={authMode}
           onClose={closeAuth}
           onAuthSuccess={handleAuthSuccess}
+          onOpenQuiz={openEligibilityQuiz}
           lang={lang}
         />
       )}

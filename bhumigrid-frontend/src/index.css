@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    /* Extra-large base size: kiosk is used outdoors in bright sunlight by
+       farmers and elderly citizens who may not read small text easily. */
+    font-size: 19px;
+  }
+
+  body {
+    @apply font-body text-ink-900 antialiased bg-sand-50;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Visible keyboard focus everywhere — required for accessibility
+     (assistive devices, external keyboards for citizens with motor
+     impairments) and for reduced-motion users navigating via tab. */
+  :focus-visible {
+    outline: 4px solid #15803d;
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  ::selection {
+    background: #16a34a;
+    color: #ffffff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@layer utilities {
+  .lang-devanagari {
+    font-family: "Noto Sans Devanagari", "Inter", sans-serif;
+  }
+}

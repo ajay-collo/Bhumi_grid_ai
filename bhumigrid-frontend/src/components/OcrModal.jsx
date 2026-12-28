@@ -1,0 +1,162 @@
+import { useCallback, useRef, useState } from "react";
+import { UploadCloud, FileText, RotateCcw, Loader2, ScanLine } from "lucide-react";
+import { uploadDocumentForOcr } from "../api/client";
+import FullscreenModal from "./FullscreenModal";
+
+/**
+ * Document scanner modal with explicit numbered steps (Step 1: place
+ * document, Step 2: scan, Step 3: view result) per the brief's
+ * simple, sequential guidance requirement for low-literacy users.
+ *
+ * @param {{ t: Record<string, string>, onClose: () => void }} props
+ */
+export default function OcrModal({ t, onClose }) {
+  const [isDragging, setIsDragging] = useState(false);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [progress, setProgress] = useState(0);
+  const [status, setStatus] = useState("idle"); // idle | uploading | done | error
+  const [resultText, setResultText] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+  const fileInputRef = useRef(null);
+
+  const handleFile = useCallback(async (file) => {
+    if (!file) return;
+    setSelectedFile(file);
+    setStatus("uploading");
+    setProgress(0);
+    setErrorMessage("");
+
+    try {
+      const result = await uploadDocumentForOcr(file, setProgress);
+      setResultText(result?.full_text ?? JSON.stringify(result, null, 2));
+      setStatus("done");
+    } catch (err) {
+      setErrorMessage(err?.message ?? "स्कॅन करता आले नाही. पुन्हा प्रयत्न करा.");
+      setStatus("error");
+    }
+  }, []);
+
+  function handleDrop(event) {
+    event.preventDefault();
+    setIsDragging(false);
+    handleFile(event.dataTransfer.files?.[0]);
+  }
+
+  function resetFlow() {
+    setSelectedFile(null);
+    setProgress(0);
+    setStatus("idle");
+    setResultText("");
+    setErrorMessage("");
+  }
+
+  const steps = [
+    { num: "1", title: t.ocrStep1Title, desc: t.ocrStep1Desc },
+    { num: "2", title: t.ocrStep2Title, desc: t.ocrStep2Desc },
+    { num: "3", title: t.ocrStep3Title, desc: t.ocrStep3Desc },
+  ];
+
+  return (
+    <FullscreenModal title={t.ocrModalTitle} closeLabel={t.close} onClose={onClose}>
+      <div className="mx-auto max-w-2xl">
+        {/* Step-by-step guidance strip */}
+        <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {steps.map((step) => (
+            <div key={step.num} className="flex flex-col items-center rounded-2xl bg-saffron-50 p-4 text-center">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-saffron-600 text-lg font-extrabold text-white">
+                {step.num}
+              </span>
+              <p className="mt-2 font-display text-base font-bold text-ink-900 lang-devanagari">{step.title}</p>
+              <p className="mt-1 text-sm text-ink-700 lang-devanagari">{step.desc}</p>
+            </div>
+          ))}
+        </div>
+
+        {status === "idle" && (
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+            className={`flex min-h-[240px] flex-col items-center justify-center rounded-3xl border-4 border-dashed p-8 text-center transition-colors ${
+              isDragging ? "border-field-600 bg-field-50" : "border-ink-900/15 bg-sand-50"
+            }`}
+          >
+            <UploadCloud className="h-14 w-14 text-ink-500" aria-hidden="true" />
+            <p className="mt-4 font-display text-xl font-bold text-ink-900 lang-devanagari">{t.ocrDropText}</p>
+            <p className="mt-1 text-base text-ink-500 lang-devanagari">{t.ocrDropSubtext}</p>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="mt-6 flex min-h-[56px] items-center gap-2 rounded-full bg-field-600 px-7 py-3 text-lg font-bold text-white hover:bg-field-700 lang-devanagari"
+            >
+              <ScanLine className="h-5 w-5" aria-hidden="true" />
+              {t.ocrBrowse}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg"
+              className="hidden"
+              onChange={(e) => handleFile(e.target.files?.[0])}
+            />
+          </div>
+        )}
+
+        {status === "uploading" && (
+          <div className="flex min-h-[240px] flex-col items-center justify-center gap-4 rounded-3xl bg-sand-50 px-4 text-center">
+            <Loader2 className="h-12 w-12 animate-spin text-field-600" aria-hidden="true" />
+            <p className="font-display text-xl font-bold text-ink-900 lang-devanagari">{t.ocrUploading}</p>
+            <p className="max-w-xs truncate text-base text-ink-500">{selectedFile?.name}</p>
+            <div className="h-3 w-full max-w-xs overflow-hidden rounded-full bg-ink-900/10">
+              <div
+                className="h-full rounded-full bg-field-600 transition-all"
+                style={{ width: `${progress}%` }}
+                role="progressbar"
+                aria-valuenow={progress}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              />
+            </div>
+            <span className="font-mono text-base font-semibold text-ink-700">{progress}%</span>
+          </div>
+        )}
+
+        {status === "done" && (
+          <div className="flex flex-col gap-3 rounded-3xl bg-field-50 p-6">
+            <div className="flex items-center gap-2 text-field-700">
+              <FileText className="h-6 w-6" aria-hidden="true" />
+              <h3 className="font-display text-xl font-bold lang-devanagari">{t.ocrResultTitle}</h3>
+            </div>
+            <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-2xl border-2 border-ink-900/10 bg-white p-4 font-mono text-base text-ink-900">
+              {resultText}
+            </pre>
+            <button
+              type="button"
+              onClick={resetFlow}
+              className="mt-2 inline-flex min-h-[52px] items-center justify-center gap-2 self-start rounded-full border-2 border-ink-900/20 px-5 py-2.5 text-base font-bold text-ink-700 hover:bg-white lang-devanagari"
+            >
+              <RotateCcw className="h-5 w-5" aria-hidden="true" />
+              {t.ocrRetry}
+            </button>
+          </div>
+        )}
+
+        {status === "error" && (
+          <div className="flex min-h-[240px] flex-col items-center justify-center gap-4 rounded-3xl bg-saffron-50 text-center">
+            <p className="text-lg font-semibold text-saffron-700 lang-devanagari">{errorMessage}</p>
+            <button
+              type="button"
+              onClick={resetFlow}
+              className="min-h-[52px] rounded-full bg-field-600 px-6 py-3 text-lg font-bold text-white hover:bg-field-700 lang-devanagari"
+            >
+              {t.ocrRetry}
+            </button>
+          </div>
+        )}
+      </div>
+    </FullscreenModal>
+  );
+}

@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+  bhumigrid-backend:
+    build: .
+    ports:
+      - "8001:8001"
+    environment:
+      - OLLAMA_HOST=http://host.docker.internal:11434
+    restart: always
+
+  bhumigrid-kiosk-ui:
+    image: nginx:alpine
+    ports:
+      - "3000:80"
+    restart: always

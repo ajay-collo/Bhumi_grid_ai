@@ -65,3 +65,21 @@ def test_login_audit_endpoint_records_event(monkeypatch) -> None:
         "login_method": "Demo",
         "status": "success",
     }
+
+
+def test_farmer_stats_endpoint_returns_repository_summary(monkeypatch) -> None:
+    expected = {
+        "total_ids_created": 2,
+        "total_logins": 1,
+        "unique_farmers_logged_in": 1,
+        "logins_by_method": {"Demo": 1},
+        "ids_by_district": {"Pune": 2},
+        "ids_by_date": [],
+        "recent_activity_count": {"24h": 1, "7d": 1},
+    }
+    monkeypatch.setattr(routes, "get_farmer_stats", lambda: expected)
+
+    response = TestClient(_app()).get("/api/farmer/stats")
+
+    assert response.status_code == 200
+    assert response.json() == expected

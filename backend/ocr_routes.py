@@ -14,6 +14,14 @@ from backend.utils.file_converter import (
 )
 
 router = APIRouter()
+MAX_UPLOAD_SIZE_BYTES = 15 * 1024 * 1024
+
+
+async def _read_upload(upload: UploadFile) -> bytes:
+    contents = await upload.read(MAX_UPLOAD_SIZE_BYTES + 1)
+    if len(contents) > MAX_UPLOAD_SIZE_BYTES:
+        raise ConversionError("Each upload must be 15 MB or smaller.")
+    return contents
 
 
 def _safe_pdf_filename(filename: str | None) -> str:
@@ -29,10 +37,15 @@ async def convert_jpg_to_pdf(files: list[UploadFile] = File(...)) -> Response:
         raise HTTPException(status_code=400, detail="At least one image is required.")
 
     image_payloads = []
+    total_size = 0
     try:
         for upload in files:
             validate_image_format(upload.filename or "", upload.content_type)
-            image_payloads.append(await upload.read())
+            image_data = await _read_upload(upload)
+            total_size += len(image_data)
+            if total_size > MAX_UPLOAD_SIZE_BYTES:
+                raise ConversionError("The combined image uploads must be 15 MB or smaller.")
+            image_payloads.append(image_data)
         pdf_data = images_to_pdf(image_payloads)
     except ConversionError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
@@ -54,7 +67,7 @@ async def convert_pdf_to_image(
     try:
         validate_pdf_upload(file.filename or "", file.content_type)
         output_format = validate_output_format(format)
-        images = pdf_to_images(await file.read(), output_format)
+        images = pdf_to_images(await _read_upload(file), output_format)
     except ConversionError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 

@@ -84,6 +84,7 @@ ormsgpack==1.12.2
 overrides==7.7.0
 packaging==26.3
 pillow==12.3.0
+PyMuPDF==1.26.7
 propcache==0.5.2
 protobuf==7.36.0
 pybase64==1.5.0

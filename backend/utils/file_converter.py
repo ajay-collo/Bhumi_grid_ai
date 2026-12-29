@@ -104,9 +104,15 @@ def validate_image_format(filename: str, content_type: str | None = None) -> str
     expected_content_type = SUPPORTED_IMAGE_TYPES.get(image_format)
     if expected_content_type is None:
         raise ConversionError("Only JPG, JPEG, and PNG images are supported.")
-    if content_type and content_type.lower() not in {
-        expected_content_type,
-        "application/octet-stream",
-    }:
-        raise ConversionError("The uploaded image content type does not match its format.")
+    validate_image_mime_type(content_type, expected_content_type)
     return "JPEG" if image_format in {".jpg", ".jpeg"} else "PNG"
+
+
+def validate_image_mime_type(
+    content_type: str | None,
+    expected_content_type: str,
+) -> None:
+    """Ensure a declared upload MIME type matches the detected image extension."""
+    allowed_types = {expected_content_type, "application/octet-stream"}
+    if content_type and content_type.lower() not in allowed_types:
+        raise ConversionError("The uploaded image content type does not match its format.")

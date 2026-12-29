@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException
 
+from app.database import is_database_error
 from app.farmer.auth_repository import record_auth_event
 from app.farmer.eligibility import scheme_eligibility
 from app.farmer.repository import get_farmer, save_farmer
@@ -41,6 +42,10 @@ async def create_farmer(request: FarmerRegistrationRequest):
         if str(error) == "POSTGRES_NOT_CONFIGURED":
             raise HTTPException(status_code=503, detail="PostgreSQL backend is not configured")
         raise HTTPException(status_code=503, detail="PostgreSQL backend unavailable") from error
+    except Exception as error:
+        if is_database_error(error):
+            raise HTTPException(status_code=503, detail="PostgreSQL backend unavailable") from error
+        raise
 
     return {
         "farmer_id": farmer_id,
@@ -72,6 +77,10 @@ async def check_eligibility(request: FarmerEligibilityRequest):
         if str(error) == "POSTGRES_NOT_CONFIGURED":
             raise HTTPException(status_code=503, detail="PostgreSQL backend is not configured")
         raise HTTPException(status_code=503, detail="PostgreSQL backend unavailable") from error
+    except Exception as error:
+        if is_database_error(error):
+            raise HTTPException(status_code=503, detail="PostgreSQL backend unavailable") from error
+        raise
 
     return {
         "farmer_id": farmer_id,
@@ -89,6 +98,10 @@ async def auth_event(request: FarmerAuthEventRequest):
         if str(error) == "POSTGRES_NOT_CONFIGURED":
             raise HTTPException(status_code=503, detail="PostgreSQL backend is not configured")
         raise HTTPException(status_code=503, detail="PostgreSQL backend unavailable") from error
+    except Exception as error:
+        if is_database_error(error):
+            raise HTTPException(status_code=503, detail="PostgreSQL backend unavailable") from error
+        raise
     return {"recorded": True}
 
 
@@ -100,6 +113,10 @@ async def farmer_stats():
         if str(error) == "POSTGRES_NOT_CONFIGURED":
             raise HTTPException(status_code=503, detail="PostgreSQL backend is not configured")
         raise HTTPException(status_code=503, detail="PostgreSQL backend unavailable") from error
+    except Exception as error:
+        if is_database_error(error):
+            raise HTTPException(status_code=503, detail="PostgreSQL backend unavailable") from error
+        raise
 
 
 @router.get("/{farmer_id}")
@@ -110,6 +127,10 @@ async def farmer_lookup(farmer_id: str):
         if str(error) == "POSTGRES_NOT_CONFIGURED":
             raise HTTPException(status_code=503, detail="PostgreSQL backend is not configured")
         raise HTTPException(status_code=503, detail="PostgreSQL backend unavailable") from error
+    except Exception as error:
+        if is_database_error(error):
+            raise HTTPException(status_code=503, detail="PostgreSQL backend unavailable") from error
+        raise
     if farmer is None:
         raise HTTPException(status_code=404, detail="Farmer ID not found")
     return farmer

@@ -174,6 +174,16 @@ def connect_database(database_url: str) -> Any:
     return _pg8000_connect(database_url)
 
 
+def is_database_error(error: Exception) -> bool:
+    if psycopg is not None and isinstance(error, psycopg.Error):
+        return True
+    try:
+        from pg8000.dbapi import Error as Pg8000Error
+    except ImportError:
+        return False
+    return isinstance(error, Pg8000Error)
+
+
 def init_db() -> bool:
     global _pool
 

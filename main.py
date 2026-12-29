@@ -396,7 +396,7 @@ def _save_farmer_postgres(
     except Exception as error:
         raise HTTPException(
             status_code=503,
-            detail=f"PostgreSQL backend unavailable: {error}",
+            detail="PostgreSQL backend unavailable",
         ) from error
 
 

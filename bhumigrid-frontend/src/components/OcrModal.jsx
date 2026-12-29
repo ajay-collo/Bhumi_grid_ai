@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { UploadCloud, FileText, RotateCcw, Loader2, ScanLine } from "lucide-react";
 import { convertJpgToPdf, convertPdfToImage } from "../api/chatApi";
 import { uploadDocumentForOcr } from "../api/client";
@@ -19,6 +19,14 @@ export default function OcrModal({ t, onClose }) {
   const [pdfFile, setPdfFile] = useState(null);
   const [imageFormat, setImageFormat] = useState("jpg");
   const imageInputRef = useRef(null);
+
+  useEffect(() => {
+    function closeOnEscape(event) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [onClose]);
 
   function downloadConversion(blob) {
     const extension = blob.type === "application/pdf"
@@ -147,6 +155,7 @@ export default function OcrModal({ t, onClose }) {
             <input
               ref={imageInputRef}
               type="file"
+              aria-label={t.ocrSelectImages}
               accept=".jpg,.jpeg,.png,image/jpeg,image/png"
               multiple
               className="mt-4 block w-full text-base text-ink-700"
@@ -191,6 +200,7 @@ export default function OcrModal({ t, onClose }) {
             <h3 className="font-display text-xl font-bold text-ink-900 lang-devanagari">{t.ocrPdfToImageTitle}</h3>
             <input
               type="file"
+              aria-label={t.ocrSelectPdf}
               accept=".pdf,application/pdf"
               className="mt-4 block w-full text-base text-ink-700"
               onChange={(event) => {
@@ -280,6 +290,7 @@ export default function OcrModal({ t, onClose }) {
             <input
               ref={fileInputRef}
               type="file"
+              aria-label={t.ocrBrowse}
               accept=".pdf,.png,.jpg,.jpeg"
               className="hidden"
               onChange={(e) => handleFile(e.target.files?.[0])}

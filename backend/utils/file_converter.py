@@ -4,7 +4,7 @@ from typing import Iterable
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import fitz
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
 SUPPORTED_IMAGE_TYPES = {
     ".jpg": "image/jpeg",
@@ -13,14 +13,21 @@ SUPPORTED_IMAGE_TYPES = {
 }
 
 
+class ConversionError(ValueError):
+    """Raised when an uploaded file cannot be converted."""
+
+
 def images_to_pdf(images: Iterable[bytes]) -> bytes:
     """Convert one or more JPG or PNG image payloads into a PDF."""
     pages = []
     for image_data in images:
-        image = Image.open(BytesIO(image_data))
-        image.load()
+        try:
+            image = Image.open(BytesIO(image_data))
+            image.load()
+        except (UnidentifiedImageError, OSError) as error:
+            raise ConversionError("The uploaded image is invalid or corrupted.") from error
         if image.format not in {"JPEG", "PNG"}:
-            raise ValueError("Only JPG, JPEG, and PNG images are supported.")
+            raise ConversionError("Only JPG, JPEG, and PNG images are supported.")
         if image.mode != "RGB":
             if "A" in image.getbands() or "transparency" in image.info:
                 rgba_image = image.convert("RGBA")
@@ -33,7 +40,7 @@ def images_to_pdf(images: Iterable[bytes]) -> bytes:
         pages.append(image)
 
     if not pages:
-        raise ValueError("At least one image is required.")
+        raise ConversionError("At least one image is required.")
 
     output = BytesIO()
     pages[0].save(output, format="PDF", save_all=True, append_images=pages[1:])
@@ -43,15 +50,21 @@ def images_to_pdf(images: Iterable[bytes]) -> bytes:
 def pdf_to_images(pdf_data: bytes, output_format: str = "jpg") -> list[bytes]:
     """Render every page of a PDF as a JPG or PNG image payload."""
     normalized_format = validate_output_format(output_format)
-    document = fitz.open(stream=pdf_data, filetype="pdf")
+    try:
+        document = fitz.open(stream=pdf_data, filetype="pdf")
+    except (fitz.FileDataError, RuntimeError, ValueError) as error:
+        raise ConversionError("The uploaded PDF is invalid or corrupted.") from error
     try:
         if document.page_count == 0:
-            raise ValueError("The PDF does not contain any pages.")
+            raise ConversionError("The PDF does not contain any pages.")
         image_format = "jpeg" if normalized_format == "jpg" else "png"
-        return [
-            page.get_pixmap(dpi=150, alpha=False).tobytes(output=image_format)
-            for page in document
-        ]
+        try:
+            return [
+                page.get_pixmap(dpi=150, alpha=False).tobytes(output=image_format)
+                for page in document
+            ]
+        except (fitz.FileDataError, RuntimeError, ValueError) as error:
+            raise ConversionError("The uploaded PDF could not be rendered.") from error
     finally:
         document.close()
 
@@ -69,19 +82,19 @@ def images_to_zip(images: Iterable[bytes], output_format: str) -> bytes:
 def validate_pdf_upload(filename: str, content_type: str | None = None) -> None:
     """Reject uploads that are not declared as PDF files."""
     if Path(filename).suffix.lower() != ".pdf":
-        raise ValueError("Only PDF files are supported.")
+        raise ConversionError("Only PDF files are supported.")
     if content_type and content_type.lower() not in {
         "application/pdf",
         "application/octet-stream",
     }:
-        raise ValueError("The uploaded file content type is not PDF.")
+        raise ConversionError("The uploaded file content type is not PDF.")
 
 
 def validate_output_format(output_format: str) -> str:
     """Return a supported PDF page image format."""
     normalized_format = output_format.lower()
     if normalized_format not in {"jpg", "png"}:
-        raise ValueError("Output format must be JPG or PNG.")
+        raise ConversionError("Output format must be JPG or PNG.")
     return normalized_format
 
 
@@ -90,10 +103,10 @@ def validate_image_format(filename: str, content_type: str | None = None) -> str
     image_format = Path(filename).suffix.lower()
     expected_content_type = SUPPORTED_IMAGE_TYPES.get(image_format)
     if expected_content_type is None:
-        raise ValueError("Only JPG, JPEG, and PNG images are supported.")
+        raise ConversionError("Only JPG, JPEG, and PNG images are supported.")
     if content_type and content_type.lower() not in {
         expected_content_type,
         "application/octet-stream",
     }:
-        raise ValueError("The uploaded image content type does not match its format.")
+        raise ConversionError("The uploaded image content type does not match its format.")
     return "JPEG" if image_format in {".jpg", ".jpeg"} else "PNG"

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { UploadCloud, FileText, RotateCcw, Loader2, ScanLine } from "lucide-react";
+import { convertJpgToPdf } from "../api/chatApi";
 import { uploadDocumentForOcr } from "../api/client";
 import FullscreenModal from "./FullscreenModal";
 
@@ -12,6 +13,21 @@ import FullscreenModal from "./FullscreenModal";
  */
 export default function OcrModal({ t, onClose }) {
   const [mode, setMode] = useState("ocr");
+  const [imageFiles, setImageFiles] = useState([]);
+  const [convertedBlob, setConvertedBlob] = useState(null);
+  const [conversionStatus, setConversionStatus] = useState("idle");
+  const imageInputRef = useRef(null);
+
+  async function handleImagesToPdf() {
+    setConversionStatus("loading");
+    setConvertedBlob(null);
+    try {
+      setConvertedBlob(await convertJpgToPdf(imageFiles));
+      setConversionStatus("done");
+    } catch {
+      setConversionStatus("error");
+    }
+  }
   const [isDragging, setIsDragging] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
   const [progress, setProgress] = useState(0);
@@ -82,6 +98,38 @@ export default function OcrModal({ t, onClose }) {
             </button>
           ))}
         </div>
+
+        {mode === "jpg-to-pdf" && (
+          <div className="rounded-3xl bg-sand-50 p-6">
+            <h3 className="font-display text-xl font-bold text-ink-900 lang-devanagari">{t.ocrJpgToPdfTitle}</h3>
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+              multiple
+              className="mt-4 block w-full text-base text-ink-700"
+              onChange={(event) => {
+                setImageFiles(Array.from(event.target.files || []));
+                setConvertedBlob(null);
+                setConversionStatus("idle");
+              }}
+            />
+            {imageFiles.length > 0 && (
+              <ul className="mt-4 space-y-2 text-sm text-ink-700">
+                {imageFiles.map((file, index) => <li key={`${file.name}-${index}`}>{file.name}</li>)}
+              </ul>
+            )}
+            <button
+              type="button"
+              onClick={handleImagesToPdf}
+              disabled={imageFiles.length === 0 || conversionStatus === "loading"}
+              className="mt-5 min-h-[52px] rounded-full bg-field-600 px-6 py-3 font-bold text-white disabled:opacity-50"
+            >
+              {t.ocrConvertToPdf}
+            </button>
+            {conversionStatus === "error" && <p className="mt-3 text-saffron-700">{t.ocrConversionError}</p>}
+          </div>
+        )}
 
         {mode === "ocr" && <>
         {/* Step-by-step guidance strip */}

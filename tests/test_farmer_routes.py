@@ -44,3 +44,24 @@ def test_duplicate_farmer_registration_returns_existing_id(monkeypatch) -> None:
     assert response.status_code == 200
     assert response.json()["farmer_id"] == "MH-PUN-2026-ABC123"
     assert response.json()["is_existing"] is True
+
+
+def test_login_audit_endpoint_records_event(monkeypatch) -> None:
+    recorded = {}
+
+    def record(farmer_id, login_method, status):
+        recorded.update(farmer_id=farmer_id, login_method=login_method, status=status)
+
+    monkeypatch.setattr(routes, "record_auth_event", record)
+    response = TestClient(_app()).post(
+        "/api/farmer/auth-event",
+        json={"farmer_id": "MH-PUN-2026-ABC123", "login_method": "Demo", "status": "success"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"recorded": True}
+    assert recorded == {
+        "farmer_id": "MH-PUN-2026-ABC123",
+        "login_method": "Demo",
+        "status": "success",
+    }

@@ -1,3 +1,6 @@
+import re
+from pathlib import Path
+
 from fastapi import APIRouter, File, HTTPException, Response, UploadFile
 
 from backend.utils.file_converter import (
@@ -7,6 +10,13 @@ from backend.utils.file_converter import (
 )
 
 router = APIRouter()
+
+
+def _safe_pdf_filename(filename: str | None) -> str:
+    filename = (filename or "").replace("\\", "/")
+    stem = Path(filename).stem
+    safe_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", stem).strip("._-")
+    return f"{safe_stem or 'converted'}.pdf"
 
 
 @router.post("/api/ocr/convert/jpg-to-pdf")
@@ -26,5 +36,7 @@ async def convert_jpg_to_pdf(files: list[UploadFile] = File(...)) -> Response:
     return Response(
         content=pdf_data,
         media_type="application/pdf",
-        headers={"Content-Disposition": "attachment; filename=converted.pdf"},
+        headers={
+            "Content-Disposition": f'attachment; filename="{_safe_pdf_filename(files[0].filename)}"'
+        },
     )

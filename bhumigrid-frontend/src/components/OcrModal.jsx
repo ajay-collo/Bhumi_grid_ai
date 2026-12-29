@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { UploadCloud, FileText, RotateCcw, Loader2, ScanLine } from "lucide-react";
-import { convertJpgToPdf } from "../api/chatApi";
+import { convertJpgToPdf, convertPdfToImage } from "../api/chatApi";
 import { uploadDocumentForOcr } from "../api/client";
 import FullscreenModal from "./FullscreenModal";
 
@@ -16,6 +16,8 @@ export default function OcrModal({ t, onClose }) {
   const [imageFiles, setImageFiles] = useState([]);
   const [convertedBlob, setConvertedBlob] = useState(null);
   const [conversionStatus, setConversionStatus] = useState("idle");
+  const [pdfFile, setPdfFile] = useState(null);
+  const [imageFormat, setImageFormat] = useState("jpg");
   const imageInputRef = useRef(null);
 
   async function handleImagesToPdf() {
@@ -57,6 +59,17 @@ export default function OcrModal({ t, onClose }) {
     event.preventDefault();
     setIsDragging(false);
     handleFile(event.dataTransfer.files?.[0]);
+  }
+
+  async function handlePdfToImage() {
+    setConversionStatus("loading");
+    setConvertedBlob(null);
+    try {
+      setConvertedBlob(await convertPdfToImage(pdfFile, imageFormat));
+      setConversionStatus("done");
+    } catch {
+      setConversionStatus("error");
+    }
   }
 
   function resetFlow() {
@@ -126,6 +139,47 @@ export default function OcrModal({ t, onClose }) {
               className="mt-5 min-h-[52px] rounded-full bg-field-600 px-6 py-3 font-bold text-white disabled:opacity-50"
             >
               {t.ocrConvertToPdf}
+            </button>
+            {conversionStatus === "error" && <p className="mt-3 text-saffron-700">{t.ocrConversionError}</p>}
+          </div>
+        )}
+
+        {mode === "pdf-to-image" && (
+          <div className="rounded-3xl bg-sand-50 p-6">
+            <h3 className="font-display text-xl font-bold text-ink-900 lang-devanagari">{t.ocrPdfToImageTitle}</h3>
+            <input
+              type="file"
+              accept=".pdf,application/pdf"
+              className="mt-4 block w-full text-base text-ink-700"
+              onChange={(event) => {
+                setPdfFile(event.target.files?.[0] ?? null);
+                setConvertedBlob(null);
+                setConversionStatus("idle");
+              }}
+            />
+            <fieldset className="mt-5 flex gap-3">
+              <legend className="mb-2 font-semibold text-ink-800">{t.ocrOutputFormat}</legend>
+              {["jpg", "png"].map((format) => (
+                <button
+                  key={format}
+                  type="button"
+                  aria-pressed={imageFormat === format}
+                  onClick={() => setImageFormat(format)}
+                  className={`min-h-[48px] rounded-xl border-2 px-5 font-bold uppercase ${
+                    imageFormat === format ? "border-field-600 bg-field-50 text-field-700" : "border-ink-900/10 bg-white text-ink-700"
+                  }`}
+                >
+                  {format}
+                </button>
+              ))}
+            </fieldset>
+            <button
+              type="button"
+              onClick={handlePdfToImage}
+              disabled={!pdfFile || conversionStatus === "loading"}
+              className="mt-5 min-h-[52px] rounded-full bg-field-600 px-6 py-3 font-bold text-white disabled:opacity-50"
+            >
+              {t.ocrConvertToImage}
             </button>
             {conversionStatus === "error" && <p className="mt-3 text-saffron-700">{t.ocrConversionError}</p>}
           </div>

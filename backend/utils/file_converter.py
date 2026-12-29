@@ -19,6 +19,15 @@ def images_to_pdf(images: Iterable[bytes]) -> bytes:
         image.load()
         if image.format not in {"JPEG", "PNG"}:
             raise ValueError("Only JPG, JPEG, and PNG images are supported.")
+        if image.mode != "RGB":
+            if "A" in image.getbands() or "transparency" in image.info:
+                rgba_image = image.convert("RGBA")
+                rgb_image = Image.new("RGB", rgba_image.size, "white")
+                rgb_image.paste(rgba_image, mask=rgba_image.getchannel("A"))
+                image.close()
+                image = rgb_image
+            else:
+                image = image.convert("RGB")
         pages.append(image)
 
     if not pages:

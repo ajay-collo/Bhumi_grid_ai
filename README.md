@@ -110,3 +110,12 @@ The OCR Scanner also converts images and PDF pages locally:
 Install Python dependencies with `pip install -r requirements.txt`. The OCR
 Scanner in `bhumigrid-frontend` provides bilingual controls for both conversion
 flows.
+
+### Windows PostgreSQL driver fallback
+
+On Windows systems where Application Control blocks the `psycopg` native
+`libpq.dll`, the database layer automatically uses the pure-Python `pg8000`
+driver (installed by `pip install -r requirements.txt`). Keep
+`DATABASE_URL` in the process environment or an untracked `.env` file; do not
+commit database credentials. Both drivers use the same parameterized queries
+and transaction behavior.

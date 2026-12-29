@@ -1,10 +1,32 @@
+from io import BytesIO
 from pathlib import Path
+from typing import Iterable
+
+from PIL import Image
 
 SUPPORTED_IMAGE_TYPES = {
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
     ".png": "image/png",
 }
+
+
+def images_to_pdf(images: Iterable[bytes]) -> bytes:
+    """Convert one or more JPG or PNG image payloads into a PDF."""
+    pages = []
+    for image_data in images:
+        image = Image.open(BytesIO(image_data))
+        image.load()
+        if image.format not in {"JPEG", "PNG"}:
+            raise ValueError("Only JPG, JPEG, and PNG images are supported.")
+        pages.append(image)
+
+    if not pages:
+        raise ValueError("At least one image is required.")
+
+    output = BytesIO()
+    pages[0].save(output, format="PDF", save_all=True, append_images=pages[1:])
+    return output.getvalue()
 
 
 def validate_image_format(filename: str, content_type: str | None = None) -> str:

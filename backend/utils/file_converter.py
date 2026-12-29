@@ -1,6 +1,7 @@
 from io import BytesIO
 from pathlib import Path
 from typing import Iterable
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import fitz
 from PIL import Image
@@ -53,6 +54,16 @@ def pdf_to_images(pdf_data: bytes, output_format: str = "jpg") -> list[bytes]:
         ]
     finally:
         document.close()
+
+
+def images_to_zip(images: Iterable[bytes], output_format: str) -> bytes:
+    """Package rendered PDF pages into a ZIP archive."""
+    normalized_format = validate_output_format(output_format)
+    output = BytesIO()
+    with ZipFile(output, mode="w", compression=ZIP_DEFLATED) as archive:
+        for index, image_data in enumerate(images, start=1):
+            archive.writestr(f"page-{index}.{normalized_format}", image_data)
+    return output.getvalue()
 
 
 def validate_pdf_upload(filename: str, content_type: str | None = None) -> None:

@@ -143,7 +143,11 @@ export default function OcrModal({ t, onClose }) {
               type="button"
               role="tab"
               aria-selected={mode === value}
-              onClick={() => setMode(value)}
+              onClick={() => {
+                setMode(value);
+                setConversionStatus("idle");
+                setConversionError("");
+              }}
               className={`min-h-[52px] rounded-xl border-2 px-3 py-2 text-sm font-bold lang-devanagari ${
                 mode === value
                   ? "border-field-600 bg-field-50 text-field-700"
@@ -156,7 +160,7 @@ export default function OcrModal({ t, onClose }) {
         </div>
 
         {mode === "jpg-to-pdf" && (
-          <div className="rounded-3xl bg-sand-50 p-6">
+          <div className="rounded-3xl bg-sand-50 p-6" aria-busy={conversionStatus === "loading"}>
             <h3 className="font-display text-xl font-bold text-ink-900 lang-devanagari">{t.ocrJpgToPdfTitle}</h3>
             <input
               ref={imageInputRef}
@@ -195,7 +199,7 @@ export default function OcrModal({ t, onClose }) {
               disabled={imageFiles.length === 0 || conversionStatus === "loading"}
               className="mt-5 min-h-[52px] rounded-full bg-field-600 px-6 py-3 font-bold text-white disabled:opacity-50"
             >
-              {t.ocrConvertToPdf}
+              {conversionStatus === "loading" ? t.ocrConverting : t.ocrConvertToPdf}
             </button>
             {conversionStatus === "loading" && (
               <p className="mt-4 flex items-center gap-2 text-field-700" role="status">
@@ -209,7 +213,7 @@ export default function OcrModal({ t, onClose }) {
         )}
 
         {mode === "pdf-to-image" && (
-          <div className="rounded-3xl bg-sand-50 p-6">
+          <div className="rounded-3xl bg-sand-50 p-6" aria-busy={conversionStatus === "loading"}>
             <h3 className="font-display text-xl font-bold text-ink-900 lang-devanagari">{t.ocrPdfToImageTitle}</h3>
             <input
               type="file"
@@ -244,6 +248,7 @@ export default function OcrModal({ t, onClose }) {
                   type="button"
                   aria-pressed={imageFormat === format}
                   onClick={() => setImageFormat(format)}
+                    disabled={conversionStatus === "loading"}
                   className={`min-h-[48px] rounded-xl border-2 px-5 font-bold uppercase ${
                     imageFormat === format ? "border-field-600 bg-field-50 text-field-700" : "border-ink-900/10 bg-white text-ink-700"
                   }`}
@@ -258,7 +263,7 @@ export default function OcrModal({ t, onClose }) {
               disabled={!pdfFile || conversionStatus === "loading"}
               className="mt-5 min-h-[52px] rounded-full bg-field-600 px-6 py-3 font-bold text-white disabled:opacity-50"
             >
-              {t.ocrConvertToImage}
+              {conversionStatus === "loading" ? t.ocrConverting : t.ocrConvertToImage}
             </button>
             {conversionStatus === "loading" && (
               <p className="mt-4 flex items-center gap-2 text-field-700" role="status">

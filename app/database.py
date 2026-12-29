@@ -4,7 +4,7 @@ import os
 import ssl
 from contextlib import contextmanager
 from typing import Any, Iterator, Optional
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from app.config import DATABASE_URL as DEFAULT_DATABASE_URL
 
@@ -130,7 +130,7 @@ def _pg8000_connect(database_url: str) -> _Pg8000Connection:
     if parsed.scheme not in {"postgres", "postgresql"} or not parsed.hostname:
         raise ValueError("DATABASE_URL must be a PostgreSQL URL with a hostname")
 
-    query = dict(pair.split("=", 1) for pair in parsed.query.split("&") if "=" in pair)
+    query = parse_qs(parsed.query, keep_blank_values=True)
     connect_args: dict[str, Any] = {
         "host": parsed.hostname,
         "port": parsed.port or 5432,
@@ -138,7 +138,7 @@ def _pg8000_connect(database_url: str) -> _Pg8000Connection:
         "user": unquote(parsed.username or ""),
         "password": unquote(parsed.password or ""),
     }
-    sslmode = query.get("sslmode", "").lower()
+    sslmode = query.get("sslmode", [""])[-1].lower()
     if sslmode in {"require", "verify-ca", "verify-full"}:
         connect_args["ssl_context"] = ssl.create_default_context()
     elif sslmode == "disable":

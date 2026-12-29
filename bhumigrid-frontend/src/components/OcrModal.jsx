@@ -20,6 +20,12 @@ export default function OcrModal({ t, onClose }) {
   const [imageFormat, setImageFormat] = useState("jpg");
   const imageInputRef = useRef(null);
 
+  function formatFileSize(size) {
+    return size < 1024 * 1024
+      ? `${(size / 1024).toFixed(1)} KB`
+      : `${(size / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
   useEffect(() => {
     function closeOnEscape(event) {
       if (event.key === "Escape") onClose();
@@ -173,7 +179,14 @@ export default function OcrModal({ t, onClose }) {
             />
             {imageFiles.length > 0 && (
               <ul className="mt-4 space-y-2 text-sm text-ink-700">
-                {imageFiles.map((file, index) => <li key={`${file.name}-${index}`}>{file.name}</li>)}
+                {imageFiles.map((file, index) => (
+                  <li key={`${file.name}-${index}`} className="flex items-center justify-between gap-3">
+                    <span className="truncate">{file.name}</span>
+                    <span className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-semibold">
+                      {formatFileSize(file.size)}
+                    </span>
+                  </li>
+                ))}
               </ul>
             )}
             <button
@@ -215,6 +228,14 @@ export default function OcrModal({ t, onClose }) {
                 setConversionStatus("idle");
               }}
             />
+            {pdfFile && (
+              <p className="mt-3 flex items-center justify-between gap-3 text-sm text-ink-700">
+                <span className="truncate">{pdfFile.name}</span>
+                <span className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-semibold">
+                  {formatFileSize(pdfFile.size)}
+                </span>
+              </p>
+            )}
             <fieldset className="mt-5 flex gap-3">
               <legend className="mb-2 font-semibold text-ink-800">{t.ocrOutputFormat}</legend>
               {["jpg", "png"].map((format) => (

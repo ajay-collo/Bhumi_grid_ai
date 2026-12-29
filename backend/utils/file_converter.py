@@ -20,31 +20,39 @@ class ConversionError(ValueError):
 def images_to_pdf(images: Iterable[bytes]) -> bytes:
     """Convert one or more JPG or PNG image payloads into a PDF."""
     pages = []
-    for image_data in images:
-        try:
-            image = Image.open(BytesIO(image_data))
-            image.load()
-        except (UnidentifiedImageError, OSError) as error:
-            raise ConversionError("The uploaded image is invalid or corrupted.") from error
-        if image.format not in {"JPEG", "PNG"}:
-            raise ConversionError("Only JPG, JPEG, and PNG images are supported.")
-        if image.mode != "RGB":
-            if "A" in image.getbands() or "transparency" in image.info:
-                rgba_image = image.convert("RGBA")
-                rgb_image = Image.new("RGB", rgba_image.size, "white")
-                rgb_image.paste(rgba_image, mask=rgba_image.getchannel("A"))
+    try:
+        for image_data in images:
+            try:
+                image = Image.open(BytesIO(image_data))
+                image.load()
+            except (UnidentifiedImageError, OSError) as error:
+                raise ConversionError("The uploaded image is invalid or corrupted.") from error
+            if image.format not in {"JPEG", "PNG"}:
                 image.close()
-                image = rgb_image
-            else:
-                image = image.convert("RGB")
-        pages.append(image)
+                raise ConversionError("Only JPG, JPEG, and PNG images are supported.")
+            if image.mode != "RGB":
+                if "A" in image.getbands() or "transparency" in image.info:
+                    rgba_image = image.convert("RGBA")
+                    rgb_image = Image.new("RGB", rgba_image.size, "white")
+                    rgb_image.paste(rgba_image, mask=rgba_image.getchannel("A"))
+                    rgba_image.close()
+                    image.close()
+                    image = rgb_image
+                else:
+                    rgb_image = image.convert("RGB")
+                    image.close()
+                    image = rgb_image
+            pages.append(image)
 
-    if not pages:
-        raise ConversionError("At least one image is required.")
+        if not pages:
+            raise ConversionError("At least one image is required.")
 
-    output = BytesIO()
-    pages[0].save(output, format="PDF", save_all=True, append_images=pages[1:])
-    return output.getvalue()
+        with BytesIO() as output:
+            pages[0].save(output, format="PDF", save_all=True, append_images=pages[1:])
+            return output.getvalue()
+    finally:
+        for page in pages:
+            page.close()
 
 
 def pdf_to_images(pdf_data: bytes, output_format: str = "jpg", dpi: int = 150) -> list[bytes]:

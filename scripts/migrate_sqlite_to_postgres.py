@@ -3,7 +3,7 @@ import os
 import sqlite3
 from pathlib import Path
 
-import psycopg
+from app.database import connect_database
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -29,7 +29,7 @@ def migrate() -> int:
     sqlite_connection.close()
 
     migrated = 0
-    with psycopg.connect(database_url) as postgres:
+    with connect_database(database_url) as postgres:
         with postgres.cursor() as cursor:
             for row in rows:
                 details = json.loads(row["details_json"])

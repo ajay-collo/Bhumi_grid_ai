@@ -4,10 +4,14 @@ from fastapi.testclient import TestClient
 from app.farmer import routes
 
 
-def test_farmer_registration_rejects_blank_required_fields() -> None:
+def _app() -> FastAPI:
     app = FastAPI()
     app.include_router(routes.router)
-    response = TestClient(app).post(
+    return app
+
+
+def test_farmer_registration_rejects_blank_required_fields() -> None:
+    response = TestClient(_app()).post(
         "/api/farmer",
         json={
             "farmer_name": " ",
@@ -19,3 +23,24 @@ def test_farmer_registration_rejects_blank_required_fields() -> None:
 
     assert response.status_code == 422
     assert response.json()["detail"] == "farmer_name must not be blank"
+
+
+def test_duplicate_farmer_registration_returns_existing_id(monkeypatch) -> None:
+    monkeypatch.setattr(
+        routes,
+        "save_farmer",
+        lambda *args, **kwargs: ("MH-PUN-2026-ABC123", True, "2026-12-29T00:00:00+00:00"),
+    )
+    response = TestClient(_app()).post(
+        "/api/farmer",
+        json={
+            "farmer_name": "A Farmer",
+            "district": "Pune",
+            "taluka": "Haveli",
+            "village": "Example",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["farmer_id"] == "MH-PUN-2026-ABC123"
+    assert response.json()["is_existing"] is True

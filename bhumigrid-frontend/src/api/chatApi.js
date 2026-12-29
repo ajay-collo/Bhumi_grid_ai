@@ -37,6 +37,15 @@ export async function convertJpgToPdf(files) {
   return convertFile("/api/ocr/convert/jpg-to-pdf", formData);
 }
 
+export async function convertPdfToImage(file, format = "jpg") {
+  const formData = new FormData();
+  formData.append("file", file);
+  return convertFile(
+    `/api/ocr/convert/pdf-to-image?format=${encodeURIComponent(format)}`,
+    formData,
+  );
+}
+
 export async function getFarmerById(farmerId) {
   const normalizedId = farmerId.trim().toUpperCase();
   let response;

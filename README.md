@@ -96,3 +96,17 @@ Farmer API endpoints:
 - `GET /api/farmer/{farmer_id}` — saved farmer record lookup
 - `POST /api/farmer/auth-event` — login telemetry
 - `GET /api/farmer/stats` — Farmer ID and login telemetry
+
+## OCR image conversion
+
+The OCR Scanner also converts images and PDF pages locally:
+
+- `POST /api/ocr/convert/jpg-to-pdf` — multipart form field `files` (one or
+  more JPG, JPEG, or PNG images); returns a downloadable PDF.
+- `POST /api/ocr/convert/pdf-to-image?format=jpg` or `format=png` — multipart
+  form field `file` (a PDF); returns an image for a single-page PDF or a ZIP
+  archive of page images for a multi-page PDF.
+
+Install Python dependencies with `pip install -r requirements.txt`. The OCR
+Scanner in `bhumigrid-frontend` provides bilingual controls for both conversion
+flows.

@@ -47,9 +47,11 @@ def images_to_pdf(images: Iterable[bytes]) -> bytes:
     return output.getvalue()
 
 
-def pdf_to_images(pdf_data: bytes, output_format: str = "jpg") -> list[bytes]:
+def pdf_to_images(pdf_data: bytes, output_format: str = "jpg", dpi: int = 150) -> list[bytes]:
     """Render every page of a PDF as a JPG or PNG image payload."""
     normalized_format = validate_output_format(output_format)
+    if not 72 <= dpi <= 300:
+        raise ConversionError("Rendering DPI must be between 72 and 300.")
     try:
         document = fitz.open(stream=pdf_data, filetype="pdf")
     except (fitz.FileDataError, RuntimeError, ValueError) as error:
@@ -60,7 +62,7 @@ def pdf_to_images(pdf_data: bytes, output_format: str = "jpg") -> list[bytes]:
         image_format = "jpeg" if normalized_format == "jpg" else "png"
         try:
             return [
-                page.get_pixmap(dpi=150, alpha=False).tobytes(output=image_format)
+                page.get_pixmap(dpi=dpi, alpha=False).tobytes(output=image_format)
                 for page in document
             ]
         except (fitz.FileDataError, RuntimeError, ValueError) as error:

@@ -1,7 +1,7 @@
 import re
 from pathlib import Path
 
-from fastapi import APIRouter, File, HTTPException, Response, UploadFile
+from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
 
 from backend.utils.file_converter import (
     ConversionError,
@@ -63,11 +63,12 @@ async def convert_jpg_to_pdf(files: list[UploadFile] = File(...)) -> Response:
 async def convert_pdf_to_image(
     file: UploadFile = File(...),
     format: str = "jpg",
+    dpi: int = Query(default=150, ge=72, le=300),
 ) -> Response:
     try:
         validate_pdf_upload(file.filename or "", file.content_type)
         output_format = validate_output_format(format)
-        images = pdf_to_images(await _read_upload(file), output_format)
+        images = pdf_to_images(await _read_upload(file), output_format, dpi=dpi)
     except ConversionError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 

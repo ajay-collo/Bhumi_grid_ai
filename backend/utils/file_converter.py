@@ -2,6 +2,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import Iterable
 
+import fitz
 from PIL import Image
 
 SUPPORTED_IMAGE_TYPES = {
@@ -36,6 +37,22 @@ def images_to_pdf(images: Iterable[bytes]) -> bytes:
     output = BytesIO()
     pages[0].save(output, format="PDF", save_all=True, append_images=pages[1:])
     return output.getvalue()
+
+
+def pdf_to_images(pdf_data: bytes, output_format: str = "jpg") -> list[bytes]:
+    """Render every page of a PDF as a JPG or PNG image payload."""
+    normalized_format = validate_output_format(output_format)
+    document = fitz.open(stream=pdf_data, filetype="pdf")
+    try:
+        if document.page_count == 0:
+            raise ValueError("The PDF does not contain any pages.")
+        image_format = "jpeg" if normalized_format == "jpg" else "png"
+        return [
+            page.get_pixmap(dpi=150, alpha=False).tobytes(output=image_format)
+            for page in document
+        ]
+    finally:
+        document.close()
 
 
 def validate_pdf_upload(filename: str, content_type: str | None = None) -> None:

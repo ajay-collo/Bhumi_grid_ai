@@ -55,10 +55,20 @@ async def convert_pdf_to_image(
         validate_pdf_upload(file.filename or "", file.content_type)
         output_format = validate_output_format(format)
         images = pdf_to_images(await file.read(), output_format)
-        archive = images_to_zip(images, output_format)
     except ConversionError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
+    if len(images) == 1:
+        extension = "jpg" if output_format == "jpg" else "png"
+        return Response(
+            content=images[0],
+            media_type="image/jpeg" if extension == "jpg" else "image/png",
+            headers={
+                "Content-Disposition": f'attachment; filename="page-1.{extension}"'
+            },
+        )
+
+    archive = images_to_zip(images, output_format)
     return Response(
         content=archive,
         media_type="application/zip",

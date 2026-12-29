@@ -12,6 +12,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from app.config import CORS_ALLOWED_ORIGINS
 from app.database import get_database_url, get_db_connection, init_db
 from app.farmer.routes import router as farmer_router
 from backend.ocr_routes import router as ocr_router
@@ -43,10 +44,7 @@ def initialize_postgresql() -> None:
 # Frontend/Portal Integration साठी CORS support
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=list(CORS_ALLOWED_ORIGINS),
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],

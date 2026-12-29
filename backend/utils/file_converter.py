@@ -38,6 +38,25 @@ def images_to_pdf(images: Iterable[bytes]) -> bytes:
     return output.getvalue()
 
 
+def validate_pdf_upload(filename: str, content_type: str | None = None) -> None:
+    """Reject uploads that are not declared as PDF files."""
+    if Path(filename).suffix.lower() != ".pdf":
+        raise ValueError("Only PDF files are supported.")
+    if content_type and content_type.lower() not in {
+        "application/pdf",
+        "application/octet-stream",
+    }:
+        raise ValueError("The uploaded file content type is not PDF.")
+
+
+def validate_output_format(output_format: str) -> str:
+    """Return a supported PDF page image format."""
+    normalized_format = output_format.lower()
+    if normalized_format not in {"jpg", "png"}:
+        raise ValueError("Output format must be JPG or PNG.")
+    return normalized_format
+
+
 def validate_image_format(filename: str, content_type: str | None = None) -> str:
     """Return the normalized image format or reject unsupported uploads."""
     image_format = Path(filename).suffix.lower()

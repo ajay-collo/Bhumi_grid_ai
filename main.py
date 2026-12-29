@@ -403,7 +403,23 @@ def _save_farmer_postgres(
 @app.get("/")
 @app.get("/health")
 def health_check():
-    return {"status": "healthy", "database": "ChromaDB Connected"}
+    return {
+        "status": "healthy",
+        "database": "configured" if get_database_url() else "not_configured",
+    }
+
+
+@app.get("/health/ready")
+def readiness_check():
+    if not get_database_url():
+        raise HTTPException(status_code=503, detail="PostgreSQL backend is not configured")
+    try:
+        with get_db_connection() as connection:
+            connection.execute("SELECT 1")
+    except Exception as error:
+        logger.warning("readiness_check_failed", extra={"error_type": type(error).__name__})
+        raise HTTPException(status_code=503, detail="PostgreSQL backend unavailable") from error
+    return {"status": "ready"}
 
 
 @app.post("/api/farmer/check-eligibility")

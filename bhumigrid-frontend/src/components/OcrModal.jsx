@@ -16,17 +16,24 @@ export default function OcrModal({ t, onClose }) {
   const [imageFiles, setImageFiles] = useState([]);
   const [convertedBlob, setConvertedBlob] = useState(null);
   const [conversionStatus, setConversionStatus] = useState("idle");
+  const [conversionError, setConversionError] = useState("");
   const [pdfFile, setPdfFile] = useState(null);
   const [imageFormat, setImageFormat] = useState("jpg");
   const imageInputRef = useRef(null);
 
   async function handleImagesToPdf() {
+    if (imageFiles.length === 0) {
+      setConversionError(t.ocrSelectImages);
+      return;
+    }
     setConversionStatus("loading");
     setConvertedBlob(null);
+    setConversionError("");
     try {
       setConvertedBlob(await convertJpgToPdf(imageFiles));
       setConversionStatus("done");
-    } catch {
+    } catch (error) {
+      setConversionError(error?.code === "BACKEND_OFFLINE" ? t.ocrBackendOffline : t.ocrConversionError);
       setConversionStatus("error");
     }
   }
@@ -62,12 +69,18 @@ export default function OcrModal({ t, onClose }) {
   }
 
   async function handlePdfToImage() {
+    if (!pdfFile) {
+      setConversionError(t.ocrSelectPdf);
+      return;
+    }
     setConversionStatus("loading");
     setConvertedBlob(null);
+    setConversionError("");
     try {
       setConvertedBlob(await convertPdfToImage(pdfFile, imageFormat));
       setConversionStatus("done");
-    } catch {
+    } catch (error) {
+      setConversionError(error?.code === "BACKEND_OFFLINE" ? t.ocrBackendOffline : t.ocrConversionError);
       setConversionStatus("error");
     }
   }
@@ -122,7 +135,14 @@ export default function OcrModal({ t, onClose }) {
               multiple
               className="mt-4 block w-full text-base text-ink-700"
               onChange={(event) => {
-                setImageFiles(Array.from(event.target.files || []));
+                const selected = Array.from(event.target.files || []);
+                if (selected.some((file) => !/\.(jpe?g|png)$/i.test(file.name))) {
+                  setImageFiles([]);
+                  setConversionError(t.ocrInvalidImages);
+                } else {
+                  setImageFiles(selected);
+                  setConversionError("");
+                }
                 setConvertedBlob(null);
                 setConversionStatus("idle");
               }}
@@ -140,7 +160,7 @@ export default function OcrModal({ t, onClose }) {
             >
               {t.ocrConvertToPdf}
             </button>
-            {conversionStatus === "error" && <p className="mt-3 text-saffron-700">{t.ocrConversionError}</p>}
+            {conversionError && <p className="mt-3 text-saffron-700" role="alert">{conversionError}</p>}
           </div>
         )}
 
@@ -152,7 +172,14 @@ export default function OcrModal({ t, onClose }) {
               accept=".pdf,application/pdf"
               className="mt-4 block w-full text-base text-ink-700"
               onChange={(event) => {
-                setPdfFile(event.target.files?.[0] ?? null);
+                const selected = event.target.files?.[0] ?? null;
+                if (selected && !/\.pdf$/i.test(selected.name)) {
+                  setPdfFile(null);
+                  setConversionError(t.ocrInvalidPdf);
+                } else {
+                  setPdfFile(selected);
+                  setConversionError("");
+                }
                 setConvertedBlob(null);
                 setConversionStatus("idle");
               }}
@@ -181,7 +208,7 @@ export default function OcrModal({ t, onClose }) {
             >
               {t.ocrConvertToImage}
             </button>
-            {conversionStatus === "error" && <p className="mt-3 text-saffron-700">{t.ocrConversionError}</p>}
+            {conversionError && <p className="mt-3 text-saffron-700" role="alert">{conversionError}</p>}
           </div>
         )}
 

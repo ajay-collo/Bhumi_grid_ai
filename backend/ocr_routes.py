@@ -6,7 +6,11 @@ from fastapi import APIRouter, File, HTTPException, Response, UploadFile
 from backend.utils.file_converter import (
     ConversionError,
     images_to_pdf,
+    images_to_zip,
+    pdf_to_images,
     validate_image_format,
+    validate_output_format,
+    validate_pdf_upload,
 )
 
 router = APIRouter()
@@ -39,4 +43,24 @@ async def convert_jpg_to_pdf(files: list[UploadFile] = File(...)) -> Response:
         headers={
             "Content-Disposition": f'attachment; filename="{_safe_pdf_filename(files[0].filename)}"'
         },
+    )
+
+
+@router.post("/api/ocr/convert/pdf-to-image")
+async def convert_pdf_to_image(
+    file: UploadFile = File(...),
+    format: str = "jpg",
+) -> Response:
+    try:
+        validate_pdf_upload(file.filename or "", file.content_type)
+        output_format = validate_output_format(format)
+        images = pdf_to_images(await file.read(), output_format)
+        archive = images_to_zip(images, output_format)
+    except ConversionError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+    return Response(
+        content=archive,
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="converted.zip"'},
     )

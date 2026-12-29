@@ -11,6 +11,7 @@ import FullscreenModal from "./FullscreenModal";
  * @param {{ t: Record<string, string>, onClose: () => void }} props
  */
 export default function OcrModal({ t, onClose }) {
+  const [mode, setMode] = useState("ocr");
   const [isDragging, setIsDragging] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
   const [progress, setProgress] = useState(0);
@@ -59,6 +60,30 @@ export default function OcrModal({ t, onClose }) {
   return (
     <FullscreenModal title={t.ocrModalTitle} closeLabel={t.close} onClose={onClose}>
       <div className="mx-auto max-w-2xl">
+        <div className="mb-6 grid grid-cols-1 gap-2 sm:grid-cols-3" role="tablist" aria-label={t.ocrConversionModes}>
+          {[
+            ["ocr", t.ocrModeScan],
+            ["jpg-to-pdf", t.ocrModeJpgToPdf],
+            ["pdf-to-image", t.ocrModePdfToImage],
+          ].map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={mode === value}
+              onClick={() => setMode(value)}
+              className={`min-h-[52px] rounded-xl border-2 px-3 py-2 text-sm font-bold lang-devanagari ${
+                mode === value
+                  ? "border-field-600 bg-field-50 text-field-700"
+                  : "border-ink-900/10 bg-white text-ink-700"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {mode === "ocr" && <>
         {/* Step-by-step guidance strip */}
         <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
           {steps.map((step) => (
@@ -156,6 +181,7 @@ export default function OcrModal({ t, onClose }) {
             </button>
           </div>
         )}
+        </>}
       </div>
     </FullscreenModal>
   );

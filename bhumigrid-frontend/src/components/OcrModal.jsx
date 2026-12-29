@@ -14,12 +14,28 @@ import FullscreenModal from "./FullscreenModal";
 export default function OcrModal({ t, onClose }) {
   const [mode, setMode] = useState("ocr");
   const [imageFiles, setImageFiles] = useState([]);
-  const [convertedBlob, setConvertedBlob] = useState(null);
   const [conversionStatus, setConversionStatus] = useState("idle");
   const [conversionError, setConversionError] = useState("");
   const [pdfFile, setPdfFile] = useState(null);
   const [imageFormat, setImageFormat] = useState("jpg");
   const imageInputRef = useRef(null);
+
+  function downloadConversion(blob) {
+    const extension = blob.type === "application/pdf"
+      ? "pdf"
+      : blob.type === "application/zip"
+        ? "zip"
+        : imageFormat;
+    const filename = mode === "jpg-to-pdf" ? "converted.pdf" : `converted.${extension}`;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   async function handleImagesToPdf() {
     if (imageFiles.length === 0) {
@@ -27,10 +43,10 @@ export default function OcrModal({ t, onClose }) {
       return;
     }
     setConversionStatus("loading");
-    setConvertedBlob(null);
     setConversionError("");
     try {
-      setConvertedBlob(await convertJpgToPdf(imageFiles));
+      const blob = await convertJpgToPdf(imageFiles);
+      downloadConversion(blob);
       setConversionStatus("done");
     } catch (error) {
       setConversionError(error?.code === "BACKEND_OFFLINE" ? t.ocrBackendOffline : t.ocrConversionError);
@@ -74,10 +90,10 @@ export default function OcrModal({ t, onClose }) {
       return;
     }
     setConversionStatus("loading");
-    setConvertedBlob(null);
     setConversionError("");
     try {
-      setConvertedBlob(await convertPdfToImage(pdfFile, imageFormat));
+      const blob = await convertPdfToImage(pdfFile, imageFormat);
+      downloadConversion(blob);
       setConversionStatus("done");
     } catch (error) {
       setConversionError(error?.code === "BACKEND_OFFLINE" ? t.ocrBackendOffline : t.ocrConversionError);
@@ -143,7 +159,6 @@ export default function OcrModal({ t, onClose }) {
                   setImageFiles(selected);
                   setConversionError("");
                 }
-                setConvertedBlob(null);
                 setConversionStatus("idle");
               }}
             />
@@ -160,6 +175,13 @@ export default function OcrModal({ t, onClose }) {
             >
               {t.ocrConvertToPdf}
             </button>
+            {conversionStatus === "loading" && (
+              <p className="mt-4 flex items-center gap-2 text-field-700" role="status">
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                {t.ocrConverting}
+              </p>
+            )}
+            {conversionStatus === "done" && <p className="mt-3 text-field-700" role="status">{t.ocrDownloadStarted}</p>}
             {conversionError && <p className="mt-3 text-saffron-700" role="alert">{conversionError}</p>}
           </div>
         )}
@@ -180,7 +202,6 @@ export default function OcrModal({ t, onClose }) {
                   setPdfFile(selected);
                   setConversionError("");
                 }
-                setConvertedBlob(null);
                 setConversionStatus("idle");
               }}
             />
@@ -208,6 +229,13 @@ export default function OcrModal({ t, onClose }) {
             >
               {t.ocrConvertToImage}
             </button>
+            {conversionStatus === "loading" && (
+              <p className="mt-4 flex items-center gap-2 text-field-700" role="status">
+                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                {t.ocrConverting}
+              </p>
+            )}
+            {conversionStatus === "done" && <p className="mt-3 text-field-700" role="status">{t.ocrDownloadStarted}</p>}
             {conversionError && <p className="mt-3 text-saffron-700" role="alert">{conversionError}</p>}
           </div>
         )}

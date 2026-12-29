@@ -1,5 +1,42 @@
 const API_BASE_URL = "http://127.0.0.1:8002";
 
+async function convertFile(endpoint, formData) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      method: "POST",
+      body: formData,
+    });
+  } catch (cause) {
+    const error = new Error("Cannot reach backend server");
+    error.code = "BACKEND_OFFLINE";
+    error.cause = cause;
+    throw error;
+  }
+
+  if (!response.ok) {
+    let detail;
+    try {
+      detail = (await response.json()).detail;
+    } catch {
+      detail = null;
+    }
+    const error = new Error(detail || `Conversion failed (${response.status})`);
+    error.status = response.status;
+    throw error;
+  }
+
+  return response.blob();
+}
+
+export async function convertJpgToPdf(files) {
+  const formData = new FormData();
+  for (const file of files) {
+    formData.append("files", file);
+  }
+  return convertFile("/api/ocr/convert/jpg-to-pdf", formData);
+}
+
 export async function getFarmerById(farmerId) {
   const normalizedId = farmerId.trim().toUpperCase();
   let response;
